@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <title>日本語 N5 — Karteikarten</title>
   <meta name="description" content="JLPT N5 Karteikarten mit Spaced Repetition — Kanji, Vokabeln, Grammatik">
   <meta name="theme-color" content="#d4a853">
@@ -41,6 +41,7 @@
       <ul class="onboard-points">
         <li><span class="onboard-num">1</span><span>Karte ansehen, umdrehen, ehrlich bewerten.</span></li>
         <li><span class="onboard-num">2</span><span>20 Karten pro Runde. Jeden Tag ein bisschen.</span></li>
+        <li><span class="onboard-num">3</span><span>Hiragana und Katakana solltest du schon lesen können.</span></li>
       </ul>
       <button id="onboard-start" class="onboard-start">Los geht's</button>
     </div>
@@ -82,19 +83,9 @@
         <div class="deck-name">Grammatik</div>
       </button>
 
-      <button class="deck-card" data-deck="vergleiche">
-        <div class="deck-kanji-preview">比</div>
-        <div class="deck-name">Vergleiche</div>
-      </button>
-
-      <button class="deck-card" data-deck="adjsatz">
+      <button class="deck-card" data-deck="saetze">
         <div class="deck-kanji-preview">結</div>
-        <div class="deck-name">Adjektive im Satz</div>
-      </button>
-
-      <button class="deck-card" data-deck="verbsatz">
-        <div class="deck-kanji-preview">活</div>
-        <div class="deck-name">Verben im Satz</div>
+        <div class="deck-name">Sätze</div>
       </button>
 
       <button class="deck-card" data-deck="sonstiges">
@@ -102,14 +93,14 @@
         <div class="deck-name">Sonstiges</div>
       </button>
 
-      <button class="deck-card deck-card--all" data-deck="all">
+      <button class="deck-card" data-deck="all">
         <div class="deck-kanji-preview">全</div>
         <div class="deck-name">Zufall</div>
       </button>
     </div>
 
     <div class="home-footer">
-      <div class="app-version">v3.32.0</div>
+      <div class="app-version">v3.33.0</div>
     </div>
   </div>
 
@@ -128,7 +119,7 @@
 
     <div class="card-wrap" id="card-wrap">
       <div id="requeue-chip" class="requeue-chip hidden" aria-hidden="true">↻ Wiederholung</div>
-      <div class="card" id="flashcard" role="button" tabindex="0" aria-label="Karte umdrehen">
+      <div class="card" id="flashcard" role="group" tabindex="-1" aria-label="Karteikarte">
         <div class="card-inner" id="card-inner">
           <div class="card-front" id="card-front">
             <!-- filled by JS -->
@@ -158,8 +149,7 @@
 
       <div class="rating-wrap" id="rating-wrap" style="display:none">
         <div class="mc-result" id="mc-result" role="status" aria-live="polite"></div>
-        <div id="first-rating-hint" class="first-rating-hint hidden">Bewerte ehrlich. Das steuert, wann die Karte wiederkommt.</div>
-        <div class="rating-hint">Wie gut wusstest du es?</div>
+        <div class="rating-hint">Wusstest du es?</div>
         <div class="rating-buttons">
           <button class="rating-btn rating-nochmal" data-rating="1">
             <span class="rating-label">Wusste ich nicht</span>
@@ -179,7 +169,7 @@
   <div id="screen-done" class="screen">
     <div class="done-wrap">
       <div class="done-kanji">完</div>
-      <h2 class="done-title">Session abgeschlossen</h2>
+      <h2 class="done-title" tabindex="-1">Session abgeschlossen</h2>
       <div class="done-stats" id="done-stats">
         <!-- filled by JS -->
       </div>
@@ -197,7 +187,7 @@
       <button id="list-back-btn" class="list-back-btn" aria-label="Zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
       <h2 class="list-title">Liste</h2>
     </div>
-    <input type="search" class="list-search" id="list-search" placeholder="Suchen … (auch Romaji)" aria-label="Suchen, auch mit Romaji">
+    <input type="search" class="list-search" id="list-search" placeholder="22.000 Wörter, auch Romaji" aria-label="Suchen, auch mit Romaji">
     <div class="list-tabs-wrap">
       <div class="list-tabs" id="list-tabs">
         <button class="list-tab active" data-list-tab="kanji">Kanji</button>
@@ -222,7 +212,6 @@
     <div id="concepts-content" class="list-content"></div>
   </div>
 
-  <!-- SCREEN: GRAMMAR PATTERNS (picker before drill) -->
   <!-- SCREEN: CONCEPT DETAIL (one concept, full screen) -->
   <div id="screen-concept-detail" class="screen">
     <div class="list-header">
@@ -238,7 +227,17 @@
       <button class="modal-close" id="start-modal-close" aria-label="Schließen">×</button>
       <h2 class="modal-title" id="start-modal-title">Üben</h2>
 
-      <div class="modal-section">
+      <div class="modal-section hidden" id="modal-topic-wrap">
+        <div class="modal-label">Thema</div>
+        <div class="mode-toggle" id="modal-topic-toggle">
+          <button class="mode-btn" data-topic="vergleiche">Vergleiche</button>
+          <button class="mode-btn" data-topic="adjsatz">Adjektive</button>
+          <button class="mode-btn" data-topic="verbsatz">Verben</button>
+        </div>
+        <p class="modal-note">Fülle die Lücken im Satz: in Hiragana, Kanji oder Romaji.</p>
+      </div>
+
+      <div class="modal-section" id="modal-mode-wrap">
         <div class="modal-label">Modus</div>
         <div class="mode-toggle" id="modal-mode-toggle"></div>
       </div>
@@ -273,7 +272,9 @@
         </div>
       </div>
 
-      <button id="modal-start-btn" class="modal-start-btn">Start</button>
+      <div class="modal-footer">
+        <button id="modal-start-btn" class="modal-start-btn">Start</button>
+      </div>
     </div>
   </div>
 
@@ -308,10 +309,9 @@
   <script src="data/adjsentences.js"></script>
   <script src="data/verbsentences.js"></script>
   <script src="compare.js"></script>
+  <script src="dictionary-search.js"></script>
   <script src="pos.js"></script>
   <script src="srs.js"></script>
   <script src="app.js"></script>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 </body>
 </html>

@@ -78,7 +78,13 @@ function compareCard(entry, stage) {
       return [{ gap: gaps.length - 1 }];
     });
   });
-  return { id: entry.id, pattern: entry.pattern, de: entry.de, stage, lines, gaps };
+  // Kana-Zeilen mit denselben Lücken: ohne sie sind Kanji im Satz für Anfänger nicht lesbar.
+  const readings = entry.lines.map(line => parseCompareText(line.reading).map(p => {
+    if (p.text !== undefined) return p.text;
+    if (stage < 2 && p.stem !== undefined) return p.stem + '＿';
+    return stage < 2 && p.kind === 'adj' ? p.answers[0] : '＿';
+  }).join(''));
+  return { id: entry.id, pattern: entry.pattern, de: entry.de, stage, lines, gaps, readings };
 }
 
 // Vollständige Zeilen (Kanji und Lesung) ohne Marker, für Lösung und Aussprache.
