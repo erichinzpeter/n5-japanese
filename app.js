@@ -3,7 +3,7 @@
 // ===== STATE =====
 const state = {
   direction: 'jp-de',
-  mode: 'flashcard',  // 'flashcard' | 'mc' | 'conjugation' | 'drill' | 'compare'
+  mode: 'flashcard',  // 'flashcard' | 'mc' | 'drill' | 'compare'
   form: 'dict',       // 'dict' | 'masu' — nur Verben-Deck: Wörterbuchform vs. ます-Form
   drillGroups: null,  // Durchkonjugieren (Verben/Adjektive): IDs der gewählten Formgruppen
   deck: null,
@@ -17,6 +17,7 @@ const state = {
   scheduledThisRound: null, // Set<cardId>: first-attempt outcome recorded this round (SRS + stats)
   graduated: null,          // Set<cardId>: answered correctly this round — drives the progress bar
   caughtUp: false,          // true while the reused done screen shows "Für heute durch"
+  isConceptFromSearch: false, // Zurück führt dann zu den Suchtreffern statt zur Themenliste
   conceptsScrollTop: 0,     // restored on back from concept detail; bottom-nav tap resets it via renderConceptsScreen
 };
 
@@ -26,6 +27,7 @@ const DEFAULT_ROUND = 20;
 
 const MODAL_PREFS_KEY = 'n5_modal_prefs';
 const ONBOARD_KEY = 'n5_onboarded';
+const SENTENCE_TOPIC_KEY = 'n5_sentence_topic';
 const RATING_HINT_KEY = 'n5_rating_hint_seen';
 const AUDIO_OFF_KEY = 'n5_audio_off';
 
@@ -43,8 +45,8 @@ const COMPARE_DECKS = { vergleiche: COMPARISONS, adjsatz: ADJ_SENTENCES, verbsat
 const DECK_MODES = {
   kanji:     ['flashcard', 'mc'],
   nomen:     ['flashcard', 'mc'],
-  verben:    ['flashcard', 'mc', 'conjugation', 'drill'],
-  adjektive: ['flashcard', 'mc', 'conjugation', 'drill'],
+  verben:    ['flashcard', 'mc', 'drill'],
+  adjektive: ['flashcard', 'mc', 'drill'],
   adverbien: ['flashcard', 'mc'],
   sonstiges: ['flashcard', 'mc'],
   grammar:   ['flashcard', 'mc'],
@@ -60,7 +62,6 @@ const VOCAB_CATEGORIES = ['nomen', 'verben', 'adjektive', 'adverbien', 'sonstige
 const MODE_LABELS = {
   flashcard:   'Karteikarten',
   mc:          'Multiple Choice',
-  conjugation: 'Konjugation',
   drill:       'Durchkonjugieren',
   compare:     'Lückensatz',
 };
@@ -76,9 +77,7 @@ const DECK_TITLES = {
   adverbien: 'Adverbien üben',
   sonstiges: 'Sonstiges üben',
   grammar: 'Grammatik üben',
-  vergleiche: 'Vergleiche üben',
-  adjsatz: 'Adjektive im Satz üben',
-  verbsatz: 'Verben im Satz üben',
+  saetze: 'Sätze üben',
   all: 'Zufall üben',
 };
 
@@ -94,6 +93,13 @@ function saveModalPrefs(deck, mode, direction, count, form, drillGroups) {
 }
 
 let modalLastFocus = null;
+
+function setActive(selector, isActive) {
+  document.querySelectorAll(selector).forEach(btn => {
+    btn.classList.toggle('active', isActive(btn));
+    btn.setAttribute('aria-pressed', String(isActive(btn)));
+  });
+}
 
 // Nur das Verben-Deck hat eine ます-Form, und die Konjugations-Drills fragen Formen schon
 // explizit ab — dort wäre der Toggle sinnlos. Überall sonst gilt zwingend 'dict'.
@@ -113,8 +119,8 @@ function renderDrillFormTiles(deck) {
   const selected = new Set(state.drillGroups);
   const sync = () => {
     state.drillGroups = ids.filter(id => selected.has(id));
-    wrap.querySelectorAll('[data-group]').forEach(b => b.classList.toggle('active', selected.has(b.dataset.group)));
-    wrap.querySelector('[data-group-all]').classList.toggle('active', selected.size === ids.length);
+    setActive('#modal-drillforms [data-group]', b => selected.has(b.dataset.group));
+    setActive('#modal-drillforms [data-group-all]', () => selected.size === ids.length);
   };
   groups.forEach(g => {
     const btn = document.createElement('button');
@@ -143,20 +149,27 @@ function renderDrillFormTiles(deck) {
 }
 
 function syncFormToggle(deck) {
-  const show = deck === 'verben' && state.mode !== 'conjugation' && state.mode !== 'drill';
+  const show = deck === 'verben' && state.mode !== 'drill';
   document.getElementById('modal-form-wrap').classList.toggle('hidden', !show);
   const showForms = state.mode === 'drill' && !!drillGroupsFor(deck);
   document.getElementById('modal-drillforms-wrap').classList.toggle('hidden', !showForms);
   if (showForms) renderDrillFormTiles(deck);
   if (!show) state.form = 'dict';
-  document.querySelectorAll('#modal-form-toggle .mode-btn').forEach(b =>
-    b.classList.toggle('active', b.dataset.form === state.form)
-  );
+  setActive('#modal-form-toggle .mode-btn', b => b.dataset.form === state.form);
   document.getElementById('modal-direction-wrap').classList.toggle('hidden', deck === 'grammar' || COMPARE_DECKS[deck] || state.mode === 'drill');
 }
 
-function openStartModal(deck) {
+function syncTopicToggle() {
+  setActive('#modal-topic-toggle .mode-btn', b => b.dataset.topic === state.pendingDeck);
+}
+
+// „Sätze“ ist nur auf dem Home-Screen ein Deck; geübt wird immer eines der COMPARE_DECKS.
+function openStartModal(homeDeck) {
+  const savedTopic = localStorage.getItem(SENTENCE_TOPIC_KEY);
+  const deck = homeDeck !== 'saetze' ? homeDeck : COMPARE_DECKS[savedTopic] ? savedTopic : 'vergleiche';
   state.pendingDeck = deck;
+  document.getElementById('modal-topic-wrap').classList.toggle('hidden', homeDeck !== 'saetze');
+  syncTopicToggle();
   const prefs = loadModalPrefs()[deck] || {};
   const allowedModes = DECK_MODES[deck] || ['flashcard', 'mc'];
   const initialMode = allowedModes.includes(prefs.mode) ? prefs.mode : allowedModes[0];
@@ -175,33 +188,29 @@ function openStartModal(deck) {
     state.drillGroups = saved.length ? saved : known;
   } else state.drillGroups = null;
 
-  document.getElementById('start-modal-title').textContent = DECK_TITLES[deck] || 'Üben';
+  document.getElementById('start-modal-title').textContent = DECK_TITLES[homeDeck] || 'Üben';
 
+  document.getElementById('modal-mode-wrap').classList.toggle('hidden', allowedModes.length === 1);
   const modeWrap = document.getElementById('modal-mode-toggle');
   modeWrap.innerHTML = '';
   allowedModes.forEach(m => {
     const btn = document.createElement('button');
-    btn.className = 'mode-btn' + (m === initialMode ? ' active' : '');
+    btn.className = 'mode-btn';
     btn.dataset.mode = m;
     btn.textContent = MODE_LABELS[m];
     btn.addEventListener('click', () => {
-      modeWrap.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
       state.mode = m;
+      setActive('#modal-mode-toggle .mode-btn', b => b === btn);
       syncFormToggle(deck);
     });
     modeWrap.appendChild(btn);
   });
+  setActive('#modal-mode-toggle .mode-btn', b => b.dataset.mode === initialMode);
 
   syncFormToggle(deck);
 
-  document.querySelectorAll('#start-modal .dir-btn').forEach(b => {
-    b.classList.toggle('active', b.dataset.dir === initialDir);
-  });
-
-  document.querySelectorAll('#start-modal .count-btn').forEach(b => {
-    b.classList.toggle('active', parseInt(b.dataset.count) === initialCount);
-  });
+  setActive('#start-modal .dir-btn', b => b.dataset.dir === initialDir);
+  setActive('#start-modal .count-btn', b => parseInt(b.dataset.count) === initialCount);
 
   if (deck === 'grammar') state.direction = 'jp-de';
 
@@ -209,8 +218,10 @@ function openStartModal(deck) {
   modal.classList.remove('hidden');
   modal.setAttribute('aria-hidden', 'false');
 
+  syncHistory(1);
+
   modalLastFocus = document.activeElement;
-  (modal.querySelector('.mode-btn.active') || document.getElementById('modal-start-btn')).focus();
+  document.getElementById('modal-start-btn').focus({ preventScroll: true });
 }
 
 function closeStartModal() {
@@ -221,11 +232,16 @@ function closeStartModal() {
   if (modalLastFocus) { modalLastFocus.focus(); modalLastFocus = null; }
 }
 
+function dismissStartModal() {
+  closeStartModal();
+  syncHistory(0);
+}
+
 function trapModalTab(e) {
   if (e.key !== 'Tab') return;
   const modal = document.getElementById('start-modal');
   if (modal.classList.contains('hidden')) return;
-  const f = [...modal.querySelectorAll('button:not([disabled])')];
+  const f = [...modal.querySelectorAll('button:not([disabled])')].filter(b => b.offsetParent);
   if (!f.length) return;
   const first = f[0], last = f[f.length - 1];
   if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -239,7 +255,7 @@ function renderFormsTable(item) {
   if (!c) return '';
   const groupLabel = c.group ? `Gruppe ${c.group}` : '';
   const tiles = c.forms.map(f =>
-    `<div class="form-tile"><span class="form-tile-label">${f.label}</span><span class="form-tile-word">${f.word}</span><span class="form-tile-reading">${f.reading}</span></div>`
+    `<div class="form-tile${f.word.length > 5 || f.reading.length > 7 ? ' form-tile--wide' : ''}"><span class="form-tile-label">${f.label}</span><span class="form-tile-word">${f.word}</span><span class="form-tile-reading">${f.reading}</span></div>`
   ).join('');
   return `<div class="forms-block">${groupLabel ? `<div class="forms-group">${groupLabel}</div>` : ''}<div class="forms-grid">${tiles}</div></div>`;
 }
@@ -258,14 +274,7 @@ function collectDeckCards(deck) {
   if (VOCAB_CATEGORIES.includes(deck) || deck === 'all') {
     const pool = [...VOCAB, ...BASICS];
     const wanted = deck === 'all' ? null : deck; // 'all' spans every category, so no single filter
-    let items = pool.filter(v => wanted === null || posCategory(v.pos) === wanted);
-    if (state.mode === 'conjugation') {
-      // Keep only items that produce at least one non-dictionary form.
-      items = items.filter(v => {
-        const c = conjugate(v.word, v.reading, v.pos);
-        return c !== null && c.forms.length >= 2;
-      });
-    }
+    const items = pool.filter(v => wanted === null || posCategory(v.pos) === wanted);
     if (state.mode === 'drill') {
       // Eine Karte pro Wort; die SRS-Einträge hängen an den einzelnen Formen (srsIds).
       items.forEach(v => {
@@ -315,43 +324,52 @@ function shuffle(arr) {
   return a;
 }
 
-// Conjugation drill card: picks a random non-dictionary target form from the item.
-// Pool is pre-filtered to items with >= 2 forms, so index 1.. is always valid.
-function makeConjugationCard(item, dir) {
-  const c = conjugate(item.word, item.reading, item.pos);
-  // Skip index 0 (辞書形/Grundform — that's the known base form, not a test target).
-  const target = c.forms[1 + Math.floor(Math.random() * (c.forms.length - 1))];
-  return { item, type: 'conjugation', dir, id: item.id, target, all: c };
-}
-
 // Kanji + Vocab cards have stable per-direction ids, so they get Leitner scheduling.
-// Grammar (cloze) and the old Conjugation drill keep the random-round behavior.
+// Grammar (cloze) keeps the random-round behavior.
 // Durchkonjugieren läuft über SRS, eine Lernkurve pro Form.
-function usesSRS(deck, mode) {
-  return mode !== 'conjugation' && deck !== 'grammar';
+function usesSRS(deck) {
+  return deck !== 'grammar';
 }
 
 function buildRound(deck, size) {
   const pool = collectDeckCards(deck);
-  if (usesSRS(deck, state.mode)) {
+  if (usesSRS(deck)) {
     const build = state.mode === 'drill' ? buildDrillQueue : buildQueue;
     return build(pool, loadSRS(), todayStr(), size);
   }
-  const shuffled = shuffle(pool).slice(0, size);
-  if (state.mode === 'conjugation') {
-    // Replace each vocab card with a conjugation card that carries a target form.
-    return shuffled.map(card =>
-      card.type === 'vocab' ? makeConjugationCard(card.item, card.dir) : card
-    );
-  }
-  return shuffled;
+  return shuffle(pool).slice(0, size);
 }
 
 // ===== SCREEN NAVIGATION =====
+// Zurück-Geste und Browser-Zurück gehen eine Ebene hoch, statt die App zu verlassen:
+// Start = 0, Startdialog und Unterseiten = 1, Grammatikthema = 2.
+const screenDepth = name => name === 'home' ? 0 : name === 'concept-detail' ? 2 : 1;
+
+function syncHistory(depth) {
+  const current = history.state?.depth || 0;
+  for (let d = current + 1; d <= depth; d++) history.pushState({ depth: d }, '');
+  if (depth < current) history.go(depth - current);
+}
+
+function handlePopState() {
+  const depth = history.state?.depth || 0;
+  const isModalOpen = !document.getElementById('start-modal').classList.contains('hidden');
+  const shown = isModalOpen ? 1 : screenDepth(document.querySelector('.screen.active').id.replace('screen-', ''));
+  if (depth > shown) syncHistory(shown); // „Vorwärts“ hat kein Ziel, eine beendete Runde gibt es nicht mehr
+  if (depth >= shown) return;
+  if (isModalOpen) { closeStartModal(); return; }
+  cancelSpeech();
+  if (depth === 1) leaveConceptDetail();
+  else renderHome();
+}
+
 function showScreen(name) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(`screen-${name}`).classList.add('active');
+  window.scrollTo(0, 0);
+  syncHistory(screenDepth(name));
   updateTabbar(name);
+  if (name === 'done') document.querySelector('.done-title').focus();
 }
 
 // Bottom nav is visible only on the three top-level destinations.
@@ -416,17 +434,10 @@ function dismissOnboard() {
   if (el) el.classList.add('hidden');
 }
 
-function showRatingHintOnce() {
-  if (localStorage.getItem(RATING_HINT_KEY)) return;
-  const el = document.getElementById('first-rating-hint');
-  if (el) el.classList.remove('hidden');
-}
-
-function dismissRatingHint() {
-  if (localStorage.getItem(RATING_HINT_KEY)) return;
-  localStorage.setItem(RATING_HINT_KEY, '1');
-  const el = document.getElementById('first-rating-hint');
-  if (el) el.classList.add('hidden');
+function renderRatingHint() {
+  document.querySelector('.rating-hint').textContent = localStorage.getItem(RATING_HINT_KEY)
+    ? 'Wusstest du es?'
+    : 'Ehrlich bewerten: Das steuert die Wiederholung.';
 }
 
 // ===== SESSION START =====
@@ -434,7 +445,7 @@ function dismissRatingHint() {
 // (loadClip), so the first play of a card is an instant BufferSource start —
 // no network round trip, no decode. Runs inside the session-start tap.
 function prefetchSessionAudio(cards) {
-  if (!TTS.file || typeof AUDIO_MAP === 'undefined') return;
+  if (typeof AUDIO_MAP === 'undefined') return;
   const files = new Set(cards.map(c => AUDIO_MAP[getJapaneseText(c)]).filter(Boolean));
   files.forEach(f => loadClip(f).catch(() => {}));
 }
@@ -486,204 +497,7 @@ function startSession(deck, direction) {
 // "Trotzdem üben" from the caught-up screen: a random round ignoring due dates.
 // Read-only — cramming not-yet-due cards must not rewrite their spaced schedule.
 function startFreeRound(deck) {
-  const round = shuffle(collectDeckCards(deck)).slice(0, state.roundSize);
-  const cards = state.mode === 'conjugation'
-    ? round.map(c => c.type === 'vocab' ? makeConjugationCard(c.item, c.dir) : c)
-    : round;
-  launchSession(deck, cards, true);
-}
-
-// Dev harness: `?dev=k050,k008` (or the kanji chars `?dev=飲,八`) launches an
-// ordered Kanji-MC session with exactly those cards. Ordering matters — it lets
-// a specific card sequence (e.g. 飲 then 八) be replayed on-device to reproduce
-// the Android stale-TTS leak without shuffling through a full deck.
-function tryStartDevSession() {
-  const raw = new URLSearchParams(location.search).get('dev');
-  if (!raw) return false;
-  // `?dev=panel` = probes only, no session (nothing auto-speaks — the panel
-  // buttons are then the ONLY source of audio, so a mis-play can't be blamed on
-  // a card's auto-speak firing concurrently).
-  if (raw === 'panel') {
-    state.dev = true;
-    makeDevPanel();
-    devLog('PANEL mode — no session, buttons are the only audio source');
-    return true;
-  }
-  const dir = 'fwd'; // dev harness is JP→DE only
-  const cards = raw.split(',').map(tok => tok.trim()).filter(Boolean)
-    .map(tok => KANJI.find(k => k.id === tok || k.char === tok))
-    .filter(Boolean)
-    .map(k => ({ item: k, type: 'kanji', dir, id: `${k.id}-${dir}` }));
-  if (!cards.length) return false;
-  state.dev = true; // enables the on-screen TTS debug overlay (no console on Android)
-  state.mode = 'mc';
-  state.direction = 'jp-de';
-  state.roundSize = cards.length;
-  launchSession('kanji', cards, true);
-  makeDevPanel();
-  return true;
-}
-
-// Minimal raw speak — no cancel, no voice pin, no defer, no timer. Isolates the
-// native TTS engine from all app-side speech logic. If this mis-speaks a string
-// that was never spoken before, the bug is in the device engine/voice, not here.
-function rawSpeak(text, rate, pitch) {
-  const synth = window.speechSynthesis;
-  if (!synth) { devLog(`RAW no synth`); return; }
-  const utt = new SpeechSynthesisUtterance(text);
-  utt.lang = 'ja-JP';
-  if (rate) utt.rate = rate;
-  if (pitch) utt.pitch = pitch;
-  devLog(`RAW speak("${text}")${rate ? ` rate=${rate}` : ''}${pitch ? ` pitch=${pitch}` : ''} len=${text.length} codes=${[...text].map(c => c.codePointAt(0).toString(16)).join(',')}`);
-  utt.onstart = () => devLog(`  ▶ START "${utt.text}"`);
-  utt.onend   = () => devLog(`  ■ END   "${utt.text}"`);
-  utt.onerror = e => devLog(`  ✖ ERR   "${utt.text}" ${e.error}`);
-  synth.speak(utt);
-}
-
-// Isolation probes: each fires "はち" through exactly ONE suspect mechanism so a
-// mis-play pins the poison. isoVoice = only pin the JP voice. isoCancel = only
-// cancel() immediately before speak. isoTimer = only defer via setTimeout.
-function isoVoice() {
-  const s = window.speechSynthesis; if (!s) return;
-  const u = new SpeechSynthesisUtterance('はち'); u.lang = 'ja-JP';
-  if (!jaVoice) pickJaVoice();
-  if (jaVoice) u.voice = jaVoice;
-  devLog(`ISO voice → はち (voice=${jaVoice ? jaVoice.name : 'NONE'})`);
-  u.onstart = () => devLog(`  ▶ START "${u.text}"`);
-  s.speak(u);
-}
-function isoCancel() {
-  const s = window.speechSynthesis; if (!s) return;
-  const u = new SpeechSynthesisUtterance('はち'); u.lang = 'ja-JP';
-  devLog(`ISO cancel+speak → はち`);
-  u.onstart = () => devLog(`  ▶ START "${u.text}"`);
-  s.cancel();
-  s.speak(u);
-}
-function isoTimer() {
-  const s = window.speechSynthesis; if (!s) return;
-  const u = new SpeechSynthesisUtterance('はち'); u.lang = 'ja-JP';
-  devLog(`ISO timer(60)+speak → はち`);
-  u.onstart = () => devLog(`  ▶ START "${u.text}"`);
-  setTimeout(() => s.speak(u), 60);
-}
-// Reproduces a card change: speak のむ, then 700ms later speak はち. The word you
-// hear SECOND is the one that matters — that is the real-world leak.
-function navSim() {
-  devLog(`NAVSIM: のむ then (700ms) はち — listen to the SECOND`);
-  speakJapanese('のむ');
-  setTimeout(() => speakJapanese('はち'), 700);
-}
-
-// Flush probe: speak the word, then immediately queue a short SILENT utterance.
-// If this device buffers audio one utterance behind, the trailing silent one
-// "pushes" the real word's audio out on schedule.
-function pushSpeak(text) {
-  const s = window.speechSynthesis; if (!s) return;
-  const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP';
-  const flush = new SpeechSynthesisUtterance('、'); flush.lang = 'ja-JP'; flush.volume = 0;
-  devLog(`PUSH speak("${text}") + silent flush`);
-  u.onstart = () => devLog(`  ▶ START "${u.text}"`);
-  u.onend   = () => devLog(`  ■ END   "${u.text}"`);
-  s.speak(u);
-  s.speak(flush);
-}
-
-// Lag-by-one verifier: one maximally distinct word per tap through rawSpeak.
-// Protocol: tap SEQ once, wait for full silence, note what you HEARD, repeat.
-// If heard == the word LOGGED one tap earlier (strictly, every time), the native
-// engine plays audio exactly one utterance behind. Words are acoustically
-// unmistakable (different onsets, lengths, vowels) to kill listening noise.
-const SEQ_WORDS = ['さくら', 'でんわ', 'たまご', 'みず', 'くるま', 'はち', 'テレビ', 'のむ', 'ゆき'];
-let seqIdx = 0;
-function seqSpeak() {
-  const word = SEQ_WORDS[seqIdx % SEQ_WORDS.length];
-  devLog(`SEQ ${(seqIdx % SEQ_WORDS.length) + 1}/${SEQ_WORDS.length} → "${word}"`);
-  seqIdx++;
-  rawSpeak(word);
-}
-
-// Double-speak probe: queue the same text twice back to back. Under a strict
-// lag-by-one the SECOND copy is audible with the correct word — if so, this is
-// a viable app-side mitigation (always double-speak on Android).
-function dblSpeak(text) {
-  const s = window.speechSynthesis; if (!s) return;
-  devLog(`DBL speak("${text}") ×2 queued — listen to the SECOND`);
-  ['1st', '2nd'].forEach(tag => {
-    const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'ja-JP';
-    u.onstart = () => devLog(`  ▶ START ${tag} "${u.text}"`);
-    u.onend   = () => devLog(`  ■ END   ${tag} "${u.text}"`);
-    s.speak(u);
-  });
-}
-
-// Collision order proof: same protocol as SEQ, but the known collision pairs
-// (のむ↔はち, うる↔えき) are ordered so the previous VICTIM comes first. Under
-// the cache-collision/first-wins theory the predictions are exact:
-// はち plays "のむ" and うる plays "えき" — the reverse of what was heard before.
-const SEQ2_WORDS = ['のむ', 'みず', 'はち', 'えき', 'ゆき', 'うる'];
-let seq2Idx = 0;
-function seq2Speak() {
-  const word = SEQ2_WORDS[seq2Idx % SEQ2_WORDS.length];
-  devLog(`SEQ2 ${(seq2Idx % SEQ2_WORDS.length) + 1}/${SEQ2_WORDS.length} → "${word}"`);
-  seq2Idx++;
-  rawSpeak(word);
-}
-
-// Dev-only button strip to fire fixed strings straight at the engine.
-function makeDevPanel() {
-  if (document.getElementById('dev-panel')) return;
-  const bar = document.createElement('div');
-  bar.id = 'dev-panel';
-  bar.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;display:flex;flex-wrap:wrap;gap:4px;background:rgba(0,0,0,.85);padding:5px;';
-  const add = (label, fn) => {
-    const b = document.createElement('button');
-    b.textContent = label;
-    b.style.cssText = 'font:12px monospace;padding:6px 8px;';
-    b.addEventListener('click', fn);
-    bar.appendChild(b);
-  };
-  add('spk はち', () => speakJapanese('はち'));
-  add('spk のむ', () => speakJapanese('のむ'));
-  add('raw はち', () => rawSpeak('はち'));
-  add('raw のむ', () => rawSpeak('のむ'));
-  add('raw ねこ', () => rawSpeak('ねこ'));
-  add('PUSH はち', () => pushSpeak('はち'));
-  add('PUSH のむ', () => pushSpeak('のむ'));
-  add('iso VOICE', isoVoice);
-  add('iso CANCEL', isoCancel);
-  add('iso TIMER', isoTimer);
-  add('NAVSIM', navSim);
-  add('SEQ ▶', seqSpeak);
-  add('SEQ2 ▶', seq2Speak);
-  add('dbl のむ', () => dblSpeak('のむ'));
-  add('dbl はち', () => dblSpeak('はち'));
-  // Cache-buster variants: each changes the utterance's identity (text or rate)
-  // without changing what a correct engine says. Tap 'raw はち' first to poison
-  // the bucket, then find which variant makes のむ come out right — that variant
-  // is the production mitigation.
-  add('のむ。', () => rawSpeak('のむ。'));
-  add('␣のむ', () => rawSpeak(' のむ'));
-  add('zw のむ', () => rawSpeak('の​む'));
-  add('jit のむ', () => rawSpeak('のむ', 0.9 + (Date.now() % 50) / 1000));
-  // Cache-key dimension probes. The in-app jitter fix failed on-device: both
-  // words speak at rate 0.9x there, so either the key quantises the rate or the
-  // rate is not in the key at all (the earlier jit success ran against a bucket
-  // poisoned at rate 1.0). Protocol: はち@.9 first (poison at app rate), then
-  // each のむ probe in order — note correct/wrong for every step.
-  add('はち@.9', () => rawSpeak('はち', 0.9));
-  add('のむ@.9', () => rawSpeak('のむ', 0.9));
-  add('のむ@.91', () => rawSpeak('のむ', 0.91));
-  add('のむ@.95', () => rawSpeak('のむ', 0.95));
-  add('のむ@1.4', () => rawSpeak('のむ', 1.4));
-  add('のむ p1.3', () => rawSpeak('のむ', 0.9, 1.3));
-  // Pairwise check for the text-suffix mitigation: if はち。 after のむ。 plays
-  // "nomu", the suffixed pair collides just like the bare pair and a uniform
-  // suffix is no fix — per-text distinct perturbation needed instead.
-  add('はち。', () => rawSpeak('はち。'));
-  document.body.appendChild(bar);
+  launchSession(deck, shuffle(collectDeckCards(deck)).slice(0, state.roundSize), true);
 }
 
 // Progress counts distinct cards answered correctly (graduated); a miss requeues the
@@ -691,11 +505,24 @@ function makeDevPanel() {
 function renderProgress() {
   const distinctTotal = new Set(state.session.map(c => c.id)).size;
   const erledigt = state.graduated.size;
-  document.getElementById('session-progress').textContent = `${erledigt} / ${distinctTotal}`;
+  document.getElementById('session-progress').innerHTML = `${erledigt} / ${distinctTotal}<span class="progress-word"> gekonnt</span>`;
   document.getElementById('progress-bar').style.width = `${(erledigt / distinctTotal) * 100}%`;
 }
 
+// Die verdeckte Seite darf weder per Tab noch per Screenreader erreichbar sein.
+function setFlipped(isFlipped) {
+  state.flipped = isFlipped;
+  document.getElementById('card-inner').classList.toggle('flipped', isFlipped);
+  document.getElementById('card-front').inert = isFlipped;
+  document.getElementById('card-back').inert = !isFlipped;
+}
+
+// Ein Doppeltipp auf „Wusste ich“ oder „Weiter“ träfe sonst schon die nächste Karte.
+const TAP_GUARD_MS = 400;
+const isFreshCard = () => Date.now() - state.cardShownAt < TAP_GUARD_MS;
+
 function renderCurrentCard() {
+  state.cardShownAt = Date.now();
   const card = state.session[state.sessionIdx];
   const chip = document.getElementById('requeue-chip');
   if (chip) chip.classList.toggle('hidden', !(card && card.isRequeue));
@@ -708,7 +535,8 @@ function renderCurrentCard() {
   if (card && card.type === 'compare') renderCompareCard();
   else if (isTyping) renderDrillCard();
   else if (state.mode === 'mc' && card) renderMCCard();
-  else renderCard(); // covers flashcard and conjugation
+  else renderCard();
+  if (!isTyping) document.getElementById('flashcard').focus({ preventScroll: true });
 }
 
 // ===== CARD RENDERING =====
@@ -716,11 +544,9 @@ function renderCard() {
   const card = state.session[state.sessionIdx];
   const front = document.getElementById('card-front');
   const back  = document.getElementById('card-back');
-  const inner = document.getElementById('card-inner');
 
   // Reset flip
-  inner.classList.remove('flipped');
-  state.flipped = false;
+  setFlipped(false);
 
   // Animate card entry
   const flashcard = document.getElementById('flashcard');
@@ -735,8 +561,6 @@ function renderCard() {
   const cloze = clozeForCard(card);
   if (cloze) {
     renderClozeCard(card, cloze, front, back);
-  } else if (card.type === 'conjugation') {
-    renderConjugationCard(card, front, back);
   } else if (card.type === 'kanji') {
     renderKanjiCard(card, front, back);
   } else if (card.type === 'vocab') {
@@ -809,8 +633,7 @@ function kanjiBackHtml(k, openExamples = false) {
     </div>` : ''}
     ${k.sentences && k.sentences.length ? `
     <div class="back-section">
-      <span class="back-label">Sätze</span>
-      ${collapsibleDialogue('Sätze anzeigen', sentencesHtml, undefined, openExamples)}
+      ${collapsibleDialogue('Sätze', sentencesHtml, openExamples)}
     </div>` : ''}`;
 }
 
@@ -859,8 +682,7 @@ function vocabBackHtml(v, display = null, openExamples = false) {
     </div>
     ${v.examples && v.examples.length ? `
     <div class="back-section">
-      <span class="back-label">Beispiele</span>
-      ${collapsibleDialogue('Beispiele anzeigen', examplesHtml, undefined, openExamples)}
+      ${collapsibleDialogue('Beispiele', examplesHtml, openExamples)}
     </div>` : ''}
     ${renderFormsTable(v)}`;
 }
@@ -887,42 +709,24 @@ function renderVocabCard(card, front, back) {
   back.innerHTML = vocabBackHtml(v, display);
 }
 
-function renderConjugationCard(card, front, back) {
-  const { item, target, all } = card;
-  const groupLabel = all.group ? `Gruppe ${all.group}` : '';
-  front.innerHTML = `
-    <div class="card-type-label">Konjugation${groupLabel ? ` — ${groupLabel}` : ''}</div>
-    <div class="card-word-main">${item.word}</div>
-    <div class="card-furigana">${item.reading}</div>
-    <div class="conj-prompt">Bilde: ${escHtml(target.label)}</div>`;
-  back.innerHTML = `
-    <div class="back-head">
-      <span class="back-label">${escHtml(target.label)}</span>
-      <div class="back-head-main">
-        <span class="back-head-word">${target.word}</span>
-        ${speakBtn(target.reading, 'btn-speak-word')}
-      </div>
-      <div class="back-head-reading">${target.reading}</div>
-      <div class="back-head-gloss">${escHtml(item.meaning)}</div>
-    </div>
-    ${renderFormsTable(item)}`;
-}
-
 // ===== DURCHKONJUGIEREN =====
 const DRILL_KIND_LABELS = { verb: 'Verb', 'i-adj': 'i-Adjektiv', 'na-adj': 'na-Adjektiv' };
 // Nach dem Prüfen wandert der Fokus auf den Button; ein gehaltenes Enter oder ein
 // Doppelklick würde sonst sofort "Weiter" auslösen, bevor man das Ergebnis sieht.
 const DRILL_ADVANCE_GUARD_MS = 400;
 
-function drillInputHtml(field, idx) {
+// Ab dieser Länge passt eine Antwort auf dem Handy nicht in die halbe Breite.
+const DRILL_WIDE_FROM = 9;
+const isWideField = field => !!field && field.reading.split('／')[0].length >= DRILL_WIDE_FROM;
+
+function drillInputHtml(field, idx, isWide = false) {
   return `
-    <div class="drill-cell">
+    <div class="drill-cell${isWide ? ' drill-cell--wide' : ''}">
       <input class="drill-input" data-idx="${idx}" lang="ja" autocomplete="off" autocorrect="off"
-             autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="${escHtml(field.label)}">
+             autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="${escHtml(field.label)}"${isWide ? ` placeholder="${escHtml(field.col)}"` : ''}>
       <div class="drill-solution hidden">
         <span>${escHtml(field.word)}</span>
-        <span class="drill-solution-reading">${escHtml(field.reading)}</span>
-        ${speakBtn(field.reading.split('／')[0], 'btn-speak-word')}
+        <span class="drill-solution-reading">${escHtml(field.reading)}${speakBtn(field.reading.split('／')[0], 'btn-speak-word')}</span>
       </div>
       <div class="drill-rule hidden">${escHtml(field.rule)}</div>
     </div>`;
@@ -940,15 +744,16 @@ function renderDrillCard() {
   // Die höfliche Gegenwart hat kein Feld — dort steht die vorgegebene Form.
   const cell = (row, col) => {
     const f = tableFields.find(t => t.row === row && t.col === col);
-    return f ? drillInputHtml(f, idx.get(f))
-             : `<div class="drill-given-cell">${escHtml(forms.given.word)}</div>`;
+    const isWide = tableFields.some(t => t.row === row && isWideField(t));
+    return f ? drillInputHtml(f, idx.get(f), isWide)
+             : `<div class="drill-given-cell${isWide ? ' drill-cell--wide' : ''}">${escHtml(forms.given.word)}</div>`;
   };
   const rowsHtml = rows.map(row => `
     <div class="drill-row-label">${escHtml(row)}</div>
     ${cell(row, 'einfach')}
     ${cell(row, 'höflich')}`).join('');
   const extrasHtml = forms.fields.filter(f => !tableFields.includes(f)).map(f => `
-    <div class="drill-extra">
+    <div class="drill-extra${isWideField(f) ? ' drill-cell--wide' : ''}">
       <div class="drill-row-label">${escHtml(forms.full ? f.row : f.label)}</div>
       ${drillInputHtml(f, idx.get(f))}
     </div>`).join('');
@@ -992,14 +797,21 @@ function finishTypingPanel(panel) {
   panel.scrollTop = 0;
 
   const resultEl = document.getElementById('drill-result');
-  resultEl.textContent = '';
+  resultEl.textContent = 'Hiragana, Kanji oder Romaji';
   resultEl.classList.remove('correct', 'wrong');
-  document.getElementById('drill-btn').textContent = 'Prüfen';
 
   const inputs = [...panel.querySelectorAll('.drill-input')];
+  const hasAnswer = () => inputs.some(input => input.value.trim());
+  const syncButton = () => {
+    const btn = document.getElementById('drill-btn');
+    btn.textContent = hasAnswer() ? 'Prüfen' : 'Weiß ich nicht';
+    btn.classList.toggle('is-quiet', !hasAnswer());
+  };
+  syncButton();
   // Fokus-Listener erst nach dem ersten Fokus anhängen: Der programmatische Start-Fokus
   // soll nicht per scrollIntoView ruckeln.
   inputs.forEach((input, i) => {
+    input.addEventListener('input', syncButton);
     input.addEventListener('keydown', e => {
       // Mit japanischer Tastatur bestätigt Enter erst die Umwandlung — das ist kein „weiter".
       if (e.key !== 'Enter' || e.isComposing || e.keyCode === 229) return;
@@ -1008,10 +820,11 @@ function finishTypingPanel(panel) {
       // Auto-Repeat bei gehaltenem Enter würde sonst durch alle Felder rasen und prüfen.
       if (e.repeat) return;
       if (i < inputs.length - 1) inputs[i + 1].focus();
-      else checkDrill();
+      else if (hasAnswer()) checkDrill();
     });
   });
   inputs[0].focus({ preventScroll: true });
+  inputs[0].scrollIntoView({ block: 'nearest' });
   inputs.forEach(input => {
     input.addEventListener('focus', () => input.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
   });
@@ -1043,12 +856,26 @@ function renderCompareCard() {
     </div>`).join('');
   panel.innerHTML = `
     <div class="drill-head">
-      <div class="card-type-label">${escHtml(pattern.label)} · Stufe ${card.cmp.stage}</div>
+      <div class="card-type-label">Lückensatz · Stufe ${card.cmp.stage}</div>
       <div class="compare-de">${escHtml(card.cmp.de)}</div>
     </div>
     <div class="compare-lines">${linesHtml}</div>
-    <div class="compare-after hidden">${fullHtml}<div class="compare-hint">${escHtml(pattern.hint)}</div></div>`;
+    <div class="compare-reading">${card.cmp.readings.map(escHtml).join('<br>')}</div>
+    <div class="compare-after hidden">${fullHtml}<div class="compare-hint"><strong>${escHtml(pattern.label)}</strong><br>${escHtml(pattern.hint)}</div></div>`;
   finishTypingPanel(panel);
+}
+
+// Romaji zählt auch: Ohne japanische Tastatur wären die Tipp-Modi sonst nicht lösbar.
+// は wird je nach Rolle ha oder wa gesprochen (では = dewa), deshalb gelten beide.
+function checkTypedAnswer(typed, field) {
+  if (checkDrillAnswer(typed, field)) return true;
+  // Übliche Tippweisen: yonnda, jyanai, benkyōshimasu.
+  const romaji = typed.normalize('NFKC').toLowerCase().replace(/[.!?]/g, '').trim()
+    .replace(/nn(?![aiueoy])/g, 'n').replace(/jy/g, 'j').replace(/ō/g, 'ou').replace(/ū/g, 'uu');
+  if (!/^[a-z' -]+$/.test(romaji)) return false;
+  const fold = text => looseRomaji(text).replace(/ha/g, 'wa').replace(/ct/g, 'tt');
+  return [field, ...field.variants].some(f =>
+    f.reading.split('／').some(reading => fold(kanaToRomaji(reading)) === fold(romaji)));
 }
 
 function checkDrill() {
@@ -1060,7 +887,7 @@ function checkDrill() {
   const fields = card.type === 'compare' ? card.cmp.gaps : card.forms.fields;
   const results = [...panel.querySelectorAll('.drill-input')].map(input => {
     const field = fields[Number(input.dataset.idx)];
-    const ok = checkDrillAnswer(input.value, field);
+    const ok = checkTypedAnswer(input.value, field);
     input.readOnly = true;
     input.classList.add(ok ? 'drill-input--ok' : 'drill-input--wrong');
     if (!ok) input.nextElementSibling.classList.remove('hidden');
@@ -1069,7 +896,10 @@ function checkDrill() {
     if (rule) rule.classList.remove('hidden');
     return { field, ok };
   });
-  if (card.type === 'compare') panel.querySelector('.compare-after').classList.remove('hidden');
+  if (card.type === 'compare') {
+    panel.querySelector('.compare-reading').remove();
+    panel.querySelector('.compare-after').classList.remove('hidden');
+  }
   recordDrillOutcome(card, results);
 
   const right = results.filter(r => r.ok).length;
@@ -1079,6 +909,7 @@ function checkDrill() {
   resultEl.classList.add(state.drillAllOk ? 'correct' : 'wrong');
   const btn = document.getElementById('drill-btn');
   btn.textContent = 'Weiter';
+  btn.classList.remove('is-quiet');
   btn.focus();
 }
 
@@ -1142,20 +973,21 @@ function highlightChar(text, char) {
 
 function renderGrammarCard(card, front, back) {
   const c = card.item;  // { text, reading, answer, de, pattern, explanation, distractors }
-  // Furigana aid for the sentence skeleton; always gapped since the answer may be
-  // kanji (前に, 本, …) and would break the all-kana reading line.
-  const readingLine = c.reading
-    ? `<div class="card-cloze-reading">${renderClozeText(c.reading, null)}</div>` : '';
+  // Kana-Hilfszeile. Die Lösung füllt sie nur, wenn die Antwort selbst Kana ist — für
+  // Kanji-Antworten (前に, 本) gibt es keine Lesung in den Daten.
+  const readingLine = fill => c.reading
+    ? `<div class="card-cloze-reading">${renderClozeText(c.reading, fill)}</div>` : '';
+  const kanaAnswer = /^[ぁ-ゖァ-ヺー]+$/.test(c.answer) ? c.answer : null;
   front.innerHTML = `
     <div class="card-type-label">Grammatik — was fehlt?</div>
     <div class="card-cloze-jp">${renderClozeText(c.text, null)}</div>
-    ${readingLine}
+    ${readingLine(null)}
     <div class="card-cloze-de">${escHtml(c.de)}</div>`;
   back.innerHTML = `
     <div class="back-head">
       <span class="back-label">Lösung</span>
       <div class="card-cloze-jp">${renderClozeText(c.text, c.answer)}</div>
-      ${readingLine}
+      ${readingLine(kanaAnswer)}
     </div>
     <div class="back-section">
       <span class="back-label">Muster</span>
@@ -1323,11 +1155,9 @@ function renderMCCard() {
   const card = state.session[state.sessionIdx];
   const front = document.getElementById('card-front');
   const back  = document.getElementById('card-back');
-  const inner = document.getElementById('card-inner');
 
   // Reset state
-  inner.classList.remove('flipped');
-  state.flipped = false;
+  setFlipped(false);
   state.mcPicked = false;
 
   // Animate entry
@@ -1372,7 +1202,7 @@ function renderMCCard() {
   }).join('');
 
   mcEl.querySelectorAll('.mc-btn').forEach(btn => {
-    btn.addEventListener('click', () => handleMCAnswer(btn, correct));
+    btn.addEventListener('click', () => { if (!isFreshCard()) handleMCAnswer(btn, correct); });
   });
 }
 
@@ -1412,9 +1242,8 @@ function setMCContinueMode(isMC) {
 // ===== FLIP =====
 function flipCard() {
   if (state.flipped) return;
-  state.flipped = true;
-
-  document.getElementById('card-inner').classList.add('flipped');
+  setFlipped(true);
+  document.getElementById('flashcard').focus({ preventScroll: true });
   document.getElementById('card-controls').style.display = 'none';
 
   // In MC: collapse the choices on reveal so the footer sits directly under the card.
@@ -1436,7 +1265,7 @@ function flipCard() {
     setMCContinueMode(true);
   } else {
     setMCContinueMode(false);
-    showRatingHintOnce();
+    renderRatingHint();
   }
 }
 
@@ -1468,7 +1297,6 @@ function recordFirstOutcome(card, isCorrect) {
 
 // MC advance (the "Weiter" button): correct graduates the card, a miss requeues it.
 function advanceCard() {
-  dismissRatingHint();
   cancelSpeech();
   const card = state.session[state.sessionIdx];
   if (state.mcOutcome) state.graduated.add(card.id);
@@ -1480,7 +1308,7 @@ function advanceCard() {
 
 // ===== RATE & ADVANCE =====
 function rateCard(rating) {
-  dismissRatingHint();
+  localStorage.setItem(RATING_HINT_KEY, '1');
   cancelSpeech();
   const card = state.session[state.sessionIdx];
   const isCorrect = rating === 3;
@@ -1557,7 +1385,6 @@ function getJapaneseText(card) {
   const { item, type } = card;
   if (type === 'kanji')       return kanjiReading(item);
   if (type === 'grammar')     return item.text.replace('＿', item.answer);
-  if (type === 'conjugation') return card.target.reading;
   if (type === 'drill')       return card.forms.given.reading.split('／')[0];
   if (type === 'compare')     return compareSpeech(compareFull(item)[0].reading);
   if (card.display)           return card.display.reading;   // ます-Modus
@@ -1585,23 +1412,8 @@ function cancelSpeech() {
   // state so the following cancel() actually discards it — the reverse order
   // un-pauses the stale utterance and you hear the previous card (八 shown,
   // 飲→のむ heard).
-  if (TTS.resume) synth.resume();
-  if (TTS.cancel) synth.cancel();
-}
-
-// On-screen debug log for the dev harness (?dev=…): Android has no dev console,
-// so TTS boundary events are surfaced in a fixed overlay to pinpoint the leak.
-function devLog(msg) {
-  if (!state.dev) return;
-  let el = document.getElementById('dev-log');
-  if (!el) {
-    el = document.createElement('div');
-    el.id = 'dev-log';
-    el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:99999;max-height:45vh;overflow:auto;background:rgba(0,0,0,.85);color:#0f0;font:11px/1.35 monospace;padding:6px 8px;white-space:pre-wrap;';
-    document.body.appendChild(el);
-  }
-  const t = new Date().toISOString().slice(14, 23);
-  el.textContent = (`${t} ${msg}\n` + el.textContent).split('\n').slice(0, 40).join('\n');
+  synth.resume();
+  synth.cancel();
 }
 
 // Android loads getVoices() asynchronously; the first speak() otherwise fires
@@ -1610,32 +1422,6 @@ function devLog(msg) {
 // the first user gesture so the first real utterance is neither cold nor voiceless.
 let jaVoice = null;
 let ttsWarmed = false;
-
-// Dev TTS strategy switches (URL params) — flip behaviours on-device without a
-// redeploy to isolate the Android "plays the previous utterance" bug.
-//   ?ttsvoice=0   don't pin utt.voice (rely on lang only)
-//   ?ttscancel=0  don't cancel() before speaking
-//   ?ttsresume=0  don't resume() in cancelSpeech
-//   ?ttsdefer=N   ms to defer speak() past the cancel tick (default 60; 0 = sync)
-//   ?ttspin=1     pin utterances in a module set until end/error (Chrome can GC
-//                 an utterance before it plays — known Android quirk)
-//   ?ttsidle=1    never cancel(); poll until the engine is fully idle, then speak
-//   ?ttsfile=0    disable bundled audio clips (force live TTS, for A/B on device)
-const TTS = (() => {
-  const q = new URLSearchParams(location.search);
-  return {
-    voice:  q.get('ttsvoice')  !== '0',
-    cancel: q.get('ttscancel') !== '0',
-    resume: q.get('ttsresume') !== '0',
-    warm:   q.get('ttswarm')   !== '0',
-    defer:  q.has('ttsdefer') ? Math.max(0, parseInt(q.get('ttsdefer'), 10) || 0) : 60,
-    pin:    q.get('ttspin')  === '1',
-    idle:   q.get('ttsidle') === '1',
-    file:   q.get('ttsfile') !== '0',
-  };
-})();
-
-const pinnedUtts = new Set();
 
 function pickJaVoice() {
   const synth = window.speechSynthesis;
@@ -1655,14 +1441,13 @@ function initSpeech() {
 // audible card doesn't. Must run inside a user gesture (autoplay policy).
 function warmSpeech() {
   const synth = window.speechSynthesis;
-  if (!synth || ttsWarmed || !TTS.warm) return;
+  if (!synth || ttsWarmed) return;
   ttsWarmed = true;
   pickJaVoice();
   const warm = new SpeechSynthesisUtterance('');
   warm.volume = 0;
   if (jaVoice) warm.voice = jaVoice;
   synth.speak(warm);
-  devLog(`warmSpeech voice=${jaVoice ? jaVoice.name : 'NONE'}`);
 }
 
 // Word-level texts play from bundled clips (audio/, see data/audio-map.js):
@@ -1736,10 +1521,9 @@ function loadClip(file) {
 }
 
 function speakJapanese(text) {
-  if (TTS.file && typeof AUDIO_MAP !== 'undefined' && AUDIO_MAP[text]) {
+  if (typeof AUDIO_MAP !== 'undefined' && AUDIO_MAP[text]) {
     cancelSpeech();
     const file = AUDIO_MAP[text];
-    if (state.dev) devLog(`file("${text}") → ${file}`);
     const token = {};
     playToken = token;
     loadClip(file).then(buffer => {
@@ -1752,9 +1536,8 @@ function speakJapanese(text) {
       // swallowed start, which BufferSource playback doesn't suffer from.
       src.start(0, 0.06);
       playingSource = src;
-    }).catch(e => {
+    }).catch(() => {
       if (playToken !== token) return;
-      if (state.dev) devLog(`  file ${e.name || e.message}, TTS fallback`);
       speakViaTTS(text);
     });
     return;
@@ -1763,50 +1546,21 @@ function speakJapanese(text) {
 }
 
 function speakViaTTS(text) {
-  if (!window.speechSynthesis) { devLog(`speak("${text}") NO speechSynthesis`); return; }
   const synth = window.speechSynthesis;
+  if (!synth) return;
   const utt = new SpeechSynthesisUtterance(text);
   utt.lang = 'ja-JP';
   utt.rate = 0.9;
   // Pin an actual Japanese voice so a non-JP default voice can't mangle the kana.
-  if (TTS.voice) {
-    if (!jaVoice) pickJaVoice();
-    if (jaVoice) utt.voice = jaVoice;
-  }
-  if (state.dev) {
-    devLog(`speak("${text}") voice=${utt.voice ? utt.voice.name : 'NONE'} [v${+TTS.voice} c${+TTS.cancel} r${+TTS.resume} d${TTS.defer} p${+TTS.pin} i${+TTS.idle}] speaking=${synth.speaking} pending=${synth.pending}`);
-    utt.onstart = () => devLog(`  ▶ START "${utt.text}"`);
-    utt.onend   = () => devLog(`  ■ END   "${utt.text}"`);
-    utt.onerror = e => devLog(`  ✖ ERR   "${utt.text}" ${e.error}`);
-  }
-  if (TTS.pin) {
-    pinnedUtts.add(utt);
-    utt.addEventListener('end', () => pinnedUtts.delete(utt));
-    utt.addEventListener('error', () => pinnedUtts.delete(utt));
-  }
-  const fire = () => {
-    speakTimer = null;
-    if (state.dev) devLog(`  → synth.speak fire speaking=${synth.speaking} pending=${synth.pending}`);
-    synth.speak(utt);
-  };
-  if (TTS.idle) {
-    // Mitigation probe: never cancel a running utterance; wait for the engine
-    // to go fully idle instead, so its internal queue can't get out of step.
-    const t0 = Date.now();
-    const tryFire = () => {
-      speakTimer = null;
-      if (!synth.speaking && !synth.pending) { fire(); return; }
-      if (Date.now() - t0 > 3000) { devLog(`  idle-wait timeout, speaking anyway`); fire(); return; }
-      speakTimer = setTimeout(tryFire, 100);
-    };
-    tryFire();
-    return;
-  }
+  if (!jaVoice) pickJaVoice();
+  if (jaVoice) utt.voice = jaVoice;
   // Chrome drops an utterance queued in the same tick as cancel(), leaving the
   // PREVIOUS card's audio still playing (駅 shown, 売る heard). Defer past the tick.
   cancelSpeech();
-  if (TTS.defer > 0) speakTimer = setTimeout(fire, TTS.defer);
-  else fire();
+  speakTimer = setTimeout(() => {
+    speakTimer = null;
+    synth.speak(utt);
+  }, 60);
 }
 
 // ===== UTILS =====
@@ -1901,41 +1655,12 @@ function looseRomaji(s) {
 // Audio button. Text goes in a `data-speak` attribute (HTML-escaped, so quotes
 // and special chars are safe) and is read by a delegated listener — no inline
 // onclick string-escaping needed.
-function speakBtn(text, cls, inner = '🔊') {
-  return `<button class="${cls}" data-speak="${escHtml(text)}" aria-label="Aussprache anhören">${inner}</button>`;
+function speakBtn(text, cls) {
+  return `<button class="${cls}" data-speak="${escHtml(text)}" aria-label="Aussprache anhören">🔊</button>`;
 }
 
-let toastTimer = null;
-function showToast(msg, actionLabel, onAction) {
-  const el = document.getElementById('toast');
-  if (!el) return;
-  clearTimeout(toastTimer);
-  el.innerHTML = '';
-  const text = document.createElement('span');
-  text.textContent = msg;
-  el.appendChild(text);
-  if (actionLabel && onAction) {
-    const btn = document.createElement('button');
-    btn.className = 'toast-action';
-    btn.textContent = actionLabel;
-    btn.addEventListener('click', () => { hideToast(); onAction(); });
-    el.appendChild(btn);
-  }
-  el.classList.add('visible');
-  toastTimer = setTimeout(hideToast, actionLabel ? 5000 : 2600);
-}
-
-function hideToast() {
-  clearTimeout(toastTimer);
-  const el = document.getElementById('toast');
-  if (el) el.classList.remove('visible');
-}
-
-function collapsibleDialogue(label, innerHtml, speakText, isOpen = false) {
+function collapsibleDialogue(label, innerHtml, isOpen = false) {
   const id = `dlg-${Math.random().toString(36).slice(2, 7)}`;
-  const speakBtnHtml = speakText
-    ? speakBtn(speakText, 'btn-speak-dialogue', '🔊 Anhören')
-    : '';
   return `
     <div class="dialogue-header">
       <button class="dialogue-toggle" onclick="
@@ -1947,7 +1672,6 @@ function collapsibleDialogue(label, innerHtml, speakText, isOpen = false) {
         <span class="dialogue-toggle-arrow"${isOpen ? ' style="transform: rotate(90deg)"' : ''}>▶</span>
         ${escHtml(label)}
       </button>
-      ${speakBtnHtml}
     </div>
     <div class="dialogue-collapsible${isOpen ? ' expanded' : ''}" id="${id}">
       ${innerHtml}
@@ -1958,6 +1682,54 @@ function collapsibleDialogue(label, innerHtml, speakText, isOpen = false) {
 let listSearchQuery = '';
 let pendingExpandKey = '';
 let updateTabScrollFades = () => {};
+
+// ===== WÖRTERBUCH (nur Nachschlagen, nie in Übungen) =====
+const DICTIONARY_LIMIT = 50;
+let dictionaryEntries = null;
+let hasDictionaryFailed = false;
+
+// 1,8 MB: erst mit der Liste laden, sonst bremst es jeden App-Start. Als <script>, weil
+// fetch() beim direkten Öffnen der index.html (file://) gesperrt ist.
+function loadDictionary() {
+  if (document.getElementById('dictionary-script')) return;
+  hasDictionaryFailed = false;
+  const script = document.createElement('script');
+  script.id = 'dictionary-script';
+  script.src = 'data/dictionary.js';
+  script.onload = () => {
+    dictionaryEntries = createDictionaryEntries();
+    if (listSearchQuery) renderSearchAllTabs();
+  };
+  script.onerror = () => {
+    script.remove();
+    hasDictionaryFailed = true;
+    if (listSearchQuery) renderSearchAllTabs();
+  };
+  document.head.appendChild(script);
+}
+
+function createDictionaryEntries() {
+  const known = new Set([...BASICS, ...VOCAB].flatMap(v =>
+    v.word.split('／').flatMap(w => v.reading.split('／').map(r => `${w} ${r}`))));
+  return DICTIONARY
+    .filter(([word, reading]) => !known.has(`${word} ${reading}`))
+    .map(([word, reading, meaning, pos = ''], i) => ({
+      id: `dict${i}`, word, reading, meaning, pos,
+      romaji: looseRomaji(kanaToRomaji(reading)),
+      glosses: meaning.toLowerCase().replace(/\s*\([^)]*\)\s*/g, ' ').split(/[,;]/).map(g => g.trim().replace(/[!?.]+$/, '')).filter(Boolean),
+    }));
+}
+
+function renderDictionaryResults(q) {
+  if (hasDictionaryFailed) return '<div class="dictionary-note">Wörterbuch nicht geladen. Öffne die Liste mit Internet noch einmal.</div>';
+  if (!dictionaryEntries) return '<div class="dictionary-note">Wörterbuch wird geladen …</div>';
+  const { items, total } = searchDictionary(dictionaryEntries, q, looseRomaji(q), DICTIONARY_LIMIT);
+  if (!total) return '';
+  const more = total > items.length ? `Die ersten ${items.length} von ${total} Treffern. ` : '';
+  return `<div class="concept-category">Wörterbuch</div>
+    ${items.map(item => renderListRow(item, 'dictionary', item.pos ? 'toggleListRow(this.parentElement)' : '', '', '')).join('')}
+    <div class="dictionary-note">${more}Quelle: <a href="https://www.edrdg.org/jmdict/j_jmdict.html" target="_blank" rel="noopener">JMdict</a>, © EDRDG, <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.de" target="_blank" rel="noopener">CC BY-SA 4.0</a></div>`;
+}
 
 const TAB_LABELS = { kanji: 'Kanji', nomen: 'Nomen', verben: 'Verben', adjektive: 'Adjektive', adverbien: 'Adverbien', ausdruecke: 'Ausdrücke' };
 
@@ -2032,6 +1804,7 @@ function dedupByWord(items) {
 
 function getItemsForTab(tab) {
   if (tab === 'kanji')     return KANJI;
+  if (tab === 'dictionary') return dictionaryEntries;
   return dedupByWord([...BASICS, ...VOCAB].filter(v => listCategory(v) === tab));
 }
 
@@ -2062,6 +1835,14 @@ function matchesSearch(item, q) {
   return !!qLoose && forms.some(f => f && looseRomaji(kanaToRomaji(String(f))).startsWith(qLoose));
 }
 
+// Ganze Wörter vor Teiltreffern: „inu“ soll 犬 zuerst zeigen.
+function isExactMatch(item, q) {
+  const qLoose = looseRomaji(q);
+  return [item.word, item.reading, item.char, item.meaning, item.on, item.kun].flat().filter(Boolean)
+    .flatMap(f => String(f).toLowerCase().split(/[/／,、]/)).map(f => f.trim())
+    .some(f => f === q || looseRomaji(kanaToRomaji(f)) === qLoose);
+}
+
 function matchesConcept(c, q) {
   if ([c.title, c.reading, c.summary, c.usage].some(f => f && f.toLowerCase().includes(q))) return true;
   if (c.reading && /[ぁ-ゖァ-ヺ]/.test(c.reading)) {
@@ -2071,9 +1852,10 @@ function matchesConcept(c, q) {
   return false;
 }
 
-function renderListRow(item, tab, i, clickHandler, extraAttrs, badgeHtml) {
-  const itemKey = escHtml(item.id || item.char || item.word || '');
-  const attrs = `data-item-key="${itemKey}"${extraAttrs ? ' ' + extraAttrs : ''} onclick="${clickHandler}"`;
+function renderListRow(item, tab, clickHandler, extraAttrs, badgeHtml) {
+  const itemKey = escHtml(item.id);
+  const attrs = `data-item-key="${itemKey}"${extraAttrs ? ' ' + extraAttrs : ''}`;
+  const summaryAttrs = clickHandler ? `role="button" tabindex="0" onclick="${clickHandler}"` : '';
   const badge = badgeHtml || '';
   if (tab === 'kanji') {
     const k = item;
@@ -2083,7 +1865,7 @@ function renderListRow(item, tab, i, clickHandler, extraAttrs, badgeHtml) {
       ? (k.kun[0] && k.kun[0] !== k.speak ? k.kun[0] : (k.on[0] && k.on[0] !== k.speak ? k.on[0] : ''))
       : (k.kun[0] && k.on[0] ? k.on[0] : '');
     return `<div class="list-row" ${attrs}>
-      <div class="list-row-summary">
+      <div class="list-row-summary" ${summaryAttrs}>
         <div class="list-kanji-char">${escHtml(k.char)}</div>
         <div class="list-row-main">
           <div class="list-jp-line">
@@ -2095,9 +1877,7 @@ function renderListRow(item, tab, i, clickHandler, extraAttrs, badgeHtml) {
         ${speakBtn(kanjiReading(k), 'btn-speak-list')}
         ${badge}<span class="list-chevron">▼</span>
       </div>
-      <div class="list-row-detail" data-tab="${escHtml(tab)}" data-idx="${i}">
-        ${renderListDetail(item, tab)}
-      </div>
+      <div class="list-row-detail" data-tab="${escHtml(tab)}"></div>
     </div>`;
   }
 
@@ -2109,7 +1889,7 @@ function renderListRow(item, tab, i, clickHandler, extraAttrs, badgeHtml) {
     ? speakBtn(speakText, 'btn-speak-list')
     : '';
   return `<div class="list-row" ${attrs}>
-    <div class="list-row-summary">
+    <div class="list-row-summary" ${summaryAttrs}>
       <div class="list-row-main">
         <div class="list-jp-line">
           <span class="list-jp">${escHtml(jp)}</span>
@@ -2117,15 +1897,14 @@ function renderListRow(item, tab, i, clickHandler, extraAttrs, badgeHtml) {
         </div>
         <div class="list-de">${escHtml(de)}</div>
       </div>
-      ${speakBtnHtml}${badge}<span class="list-chevron">▼</span>
+      ${speakBtnHtml}${badge}${clickHandler ? '<span class="list-chevron">▼</span>' : ''}
     </div>
-    <div class="list-row-detail" data-tab="${escHtml(tab)}" data-idx="${i}">
-      ${renderListDetail(item, tab)}
-    </div>
+    <div class="list-row-detail" data-tab="${escHtml(tab)}"></div>
   </div>`;
 }
 
 function renderListTab(tab) {
+  document.getElementById('list-tabs').classList.remove('is-searching-all');
   let items = getItemsForTab(tab);
 
   if (listSearchQuery) {
@@ -2140,7 +1919,7 @@ function renderListTab(tab) {
     return;
   }
 
-  listContent.innerHTML = items.map((item, i) => renderListRow(item, tab, i, 'toggleListRow(this)', '', '')).join('');
+  listContent.innerHTML = items.map(item => renderListRow(item, tab, 'toggleListRow(this.parentElement)', '', '')).join('');
   // Frischer Inhalt startet oben — sonst bleibt der alte scrollTop stehen und
   // Such-/Tab-Ergebnisse wirken "abgeschnitten" (erste Treffer über dem Fold).
   listContent.scrollTop = 0;
@@ -2152,22 +1931,24 @@ function renderListTab(tab) {
       // Nur .list-content scrollen — scrollIntoView nudgt auch Window/äußere
       // Container und verschiebt damit sichtbar den Listen-Header (iOS).
       const scroller = document.getElementById('list-content');
-      scroller.scrollTop += row.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12;
+      scroller.scrollTop += row.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
     }
     pendingExpandKey = '';
   }
 }
 
 function renderSearchAllTabs() {
+  document.getElementById('list-tabs').classList.add('is-searching-all');
   const q = listSearchQuery.toLowerCase();
+  const exactRows = [];
   const rows = [];
 
   ['kanji', 'nomen', 'verben', 'adjektive', 'adverbien', 'ausdruecke'].forEach(tab => {
     getItemsForTab(tab)
       .filter(item => matchesSearch(item, q))
-      .forEach((item, i) => {
+      .forEach(item => {
         const badge = `<span class="list-tab-badge">${TAB_LABELS[tab]}</span>`;
-        rows.push(renderListRow(item, tab, i, 'switchToTabAndExpand(this)', `data-source-tab="${tab}"`, badge));
+        (isExactMatch(item, q) ? exactRows : rows).push(renderListRow(item, tab, 'switchToTabAndExpand(this.parentElement)', `data-source-tab="${tab}"`, badge));
       });
   });
 
@@ -2179,8 +1960,9 @@ function renderSearchAllTabs() {
     });
 
   const listContent = document.getElementById('list-content');
-  listContent.innerHTML = rows.length
-    ? rows.join('')
+  const dictionaryHtml = renderDictionaryResults(q);
+  listContent.innerHTML = exactRows.length + rows.length || dictionaryHtml
+    ? [...exactRows, ...rows].join('') + dictionaryHtml
     : `<div class="list-no-results">Keine Ergebnisse für „${escHtml(listSearchQuery)}"</div>`;
   listContent.scrollTop = 0;
 }
@@ -2199,12 +1981,19 @@ function switchToTabAndExpand(el) {
 function toggleListRow(el) {
   const detail = el.querySelector('.list-row-detail');
   const chevron = el.querySelector('.list-chevron');
+  // Details erst beim Aufklappen bauen: alle auf einmal wären ~14.000 DOM-Knoten pro Tab.
+  if (!detail.innerHTML) {
+    const tab = detail.dataset.tab;
+    detail.innerHTML = renderListDetail(getItemsForTab(tab).find(item => item.id === el.dataset.itemKey), tab);
+  }
   detail.classList.toggle('visible');
   chevron.classList.toggle('open');
+  el.querySelector('.list-row-summary').setAttribute('aria-expanded', String(detail.classList.contains('visible')));
 }
 
 function showListScreen() {
   showScreen('list');
+  loadDictionary();
   listSearchQuery = '';
   const searchEl = document.getElementById('list-search');
   if (searchEl) searchEl.value = '';
@@ -2267,8 +2056,8 @@ function renderConceptRow(c, badgeHtml) {
   const glossHtml = c.reading
     ? `<div class="concept-gloss">${escHtml(c.reading)}</div>` : '';
   const badge = badgeHtml || '';
-  return `<div class="list-row concept-nav-row" onclick="openConceptDetail('${escHtml(c.id)}')">
-    <div class="list-row-summary">
+  return `<div class="list-row concept-nav-row">
+    <div class="list-row-summary" role="button" tabindex="0" onclick="openConceptDetail('${escHtml(c.id)}')">
       <div class="list-row-main">
         <div class="list-jp-line">
           <span class="list-jp">${escHtml(c.title)}</span>
@@ -2285,6 +2074,7 @@ function openConceptDetail(id) {
   if (!c) return;
   cancelSpeech();
   state.conceptsScrollTop = window.scrollY;
+  state.isConceptFromSearch = document.getElementById('screen-list').classList.contains('active');
   showScreen('concept-detail');
   document.getElementById('concept-detail-title').textContent = c.title;
   document.getElementById('concept-detail-content').innerHTML =
@@ -2293,7 +2083,14 @@ function openConceptDetail(id) {
       ${renderConceptDetail(c)}
     </div>`;
   document.getElementById('concept-detail-content').scrollTop = 0;
-  window.scrollTo(0, 0);
+  document.getElementById('concept-detail-back-btn').focus();
+}
+
+function leaveConceptDetail() {
+  cancelSpeech();
+  if (state.isConceptFromSearch) { showScreen('list'); return; }
+  renderConceptsScreen();
+  window.scrollTo(0, state.conceptsScrollTop || 0);
 }
 
 // Category display order for the Konzepte screen (communicative grouping).
@@ -2345,6 +2142,12 @@ function initEvents() {
     speakJapanese(el.dataset.speak);
   }, true);
 
+  document.addEventListener('keydown', e => {
+    if (!e.target.matches('.list-row-summary') || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    e.target.click();
+  });
+
   // Deck cards open the start modal directly.
   document.querySelectorAll('.deck-card').forEach(card => {
     card.addEventListener('click', () => openStartModal(card.dataset.deck));
@@ -2380,17 +2183,24 @@ function initEvents() {
   renderAudioToggle();
 
   // Start modal: close (×, backdrop, Esc), trap Tab while open
-  document.getElementById('start-modal-close').addEventListener('click', closeStartModal);
+  document.getElementById('start-modal-close').addEventListener('click', dismissStartModal);
   document.getElementById('start-modal').addEventListener('click', e => {
-    if (e.target.id === 'start-modal') closeStartModal();
+    if (e.target.id === 'start-modal') dismissStartModal();
   });
   document.getElementById('start-modal').addEventListener('keydown', trapModalTab);
+
+  // Start modal: Thema (nur „Sätze“)
+  document.querySelectorAll('#modal-topic-toggle .mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.pendingDeck = btn.dataset.topic;
+      syncTopicToggle();
+    });
+  });
 
   // Start modal: direction toggle
   document.querySelectorAll('#start-modal .dir-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('#start-modal .dir-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      setActive('#start-modal .dir-btn', b => b === btn);
       state.direction = btn.dataset.dir;
     });
   });
@@ -2398,8 +2208,7 @@ function initEvents() {
   // Start modal: form toggle (nur Verben — Wörterbuchform vs. ます-Form)
   document.querySelectorAll('#modal-form-toggle .mode-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('#modal-form-toggle .mode-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      setActive('#modal-form-toggle .mode-btn', b => b === btn);
       state.form = btn.dataset.form;
     });
   });
@@ -2407,8 +2216,7 @@ function initEvents() {
   // Start modal: count toggle
   document.querySelectorAll('#start-modal .count-btn').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('#start-modal .count-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
+      setActive('#start-modal .count-btn', b => b === btn);
       state.roundSize = parseInt(btn.dataset.count);
     });
   });
@@ -2417,13 +2225,14 @@ function initEvents() {
   document.getElementById('modal-start-btn').addEventListener('click', () => {
     const deck = state.pendingDeck;
     if (!deck) return;
+    if (COMPARE_DECKS[deck]) localStorage.setItem(SENTENCE_TOPIC_KEY, deck);
     saveModalPrefs(deck, state.mode, state.direction, state.roundSize, state.form, state.drillGroups);
     closeStartModal();
     startSession(deck, state.direction);
   });
 
   // Flip button
-  document.getElementById('flip-btn').addEventListener('click', flipCard);
+  document.getElementById('flip-btn').addEventListener('click', () => { if (!isFreshCard()) flipCard(); });
 
   // MC "Weiter" — advance after an answer is revealed
   document.getElementById('mc-continue-btn').addEventListener('click', advanceCard);
@@ -2433,13 +2242,13 @@ function initEvents() {
     if (state.drillChecked) {
       if (Date.now() - state.drillCheckedAt < DRILL_ADVANCE_GUARD_MS) return;
       advanceDrill();
-    } else checkDrill();
+    } else if (!isFreshCard()) checkDrill();
   });
 
   // Flashcard click / Enter to flip (MC flips itself after an answer)
   const flashcardEl = document.getElementById('flashcard');
   flashcardEl.addEventListener('click', () => {
-    if (state.mode === 'mc') return;
+    if (state.mode === 'mc' || isFreshCard()) return;
     if (!state.flipped) flipCard();
   });
   flashcardEl.addEventListener('keydown', e => {
@@ -2466,7 +2275,7 @@ function initEvents() {
   });
 
   document.getElementById('done-again-btn').addEventListener('click', () => {
-    if (state.caughtUp && state.lastDeck) { startFreeRound(state.lastDeck); return; }
+    if ((state.caughtUp || state.freePractice) && state.lastDeck) { startFreeRound(state.lastDeck); return; }
     if (state.lastDeck) startSession(state.lastDeck, state.direction);
     else renderHome();
   });
@@ -2489,10 +2298,8 @@ function initEvents() {
     cancelSpeech();
     renderHome();
   });
-  document.getElementById('concept-detail-back-btn').addEventListener('click', () => {
-    renderConceptsScreen();
-    window.scrollTo(0, state.conceptsScrollTop || 0);
-  });
+  document.getElementById('concept-detail-back-btn').addEventListener('click', leaveConceptDetail);
+  window.addEventListener('popstate', handlePopState);
 
   // List back button
   document.getElementById('list-back-btn').addEventListener('click', () => renderHome());
@@ -2548,12 +2355,17 @@ function initEvents() {
     }, 350);
   });
 
+  // Android verkleinert die Seite, sobald die Tastatur aufgeht — das Feld bleibt im Bild.
+  window.addEventListener('resize', () => {
+    if (document.activeElement.matches('.drill-input')) document.activeElement.scrollIntoView({ block: 'nearest' });
+  });
+
   // Keyboard shortcuts
   document.addEventListener('keydown', e => {
     const modal = document.getElementById('start-modal');
     if (modal && !modal.classList.contains('hidden')) {
-      if (e.key === 'Escape') { closeStartModal(); return; }
-      if (e.key === 'Enter') { document.getElementById('modal-start-btn').click(); return; }
+      if (e.key === 'Escape') { dismissStartModal(); return; }
+      return;
     }
 
     const screen = document.querySelector('.screen.active');
@@ -2569,6 +2381,7 @@ function initEvents() {
             && !(e.target.closest && e.target.closest('.drill-input'))) renderHome();
         return;
       }
+      if ((e.key === ' ' || e.key === 'Enter') && e.target.closest('button')) return;
       if (state.mode === 'mc') {
         if (state.flipped) {
           if (e.code === 'Space' || e.key === ' ' || e.key === 'Enter') {
@@ -2622,7 +2435,6 @@ function init() {
     if (performance.now() < 400) splash.remove();
     else splash.classList.add('hidden');
   }
-  tryStartDevSession(); // ?dev=… jumps straight into a fixed session
 }
 
 init();
@@ -2641,9 +2453,12 @@ if ('serviceWorker' in navigator) {
       // A new worker calls skipWaiting + claims clients, firing controllerchange.
       // Reload only while home is showing — never mid-session; other screens
       // defer via swPendingReload until the user returns home (see renderHome).
+      // The very first install claims the page too; that is no update, so no reload.
+      let isControlled = !!navigator.serviceWorker.controller;
       let reloading = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (reloading) return;
+        if (!isControlled) { isControlled = true; return; }
         const home = document.getElementById('screen-home');
         if (home && home.classList.contains('active')) {
           reloading = true;

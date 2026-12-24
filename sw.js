@@ -1,4 +1,4 @@
-const CACHE = 'n5-v111';
+const CACHE = 'n5-v113';
 const ASSETS = [
   './',
   './index.html',
@@ -9,6 +9,8 @@ const ASSETS = [
   './cloze.js',
   './drill.js',
   './compare.js',
+  './dictionary-search.js',
+  './data/dictionary.js',
   './data/comparisons.js',
   './data/adjsentences.js',
   './data/verbsentences.js',
@@ -26,10 +28,8 @@ const ASSETS = [
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './assets/fuji-banner.png',
-  './assets/silence.wav',
-  './assets/sun.png',
-  './assets/moon.png'
+  './assets/fuji-banner.webp',
+  './assets/silence.wav'
 ];
 
 self.addEventListener('install', e => {
@@ -55,7 +55,9 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
 
   const url = new URL(req.url);
-  const isAsset = /\.(js|css|html|json)$/.test(url.pathname) || req.mode === 'navigate';
+  // Das Wörterbuch (1,8 MB) kommt aus dem Cache; neu geladen wird es nur mit neuem Cache-Namen.
+  const isDictionary = url.pathname.endsWith('/data/dictionary.js');
+  const isAsset = !isDictionary && (/\.(js|css|html|json)$/.test(url.pathname) || req.mode === 'navigate');
 
   // Self-hosted fonts (.woff2) are precached, so they fall through to the
   // cache-first branch below and paint instantly on every load.
@@ -64,8 +66,10 @@ self.addEventListener('fetch', e => {
     // freshest app shell (iOS Safari otherwise serves the 600s-cached copy).
     e.respondWith(
       fetch(req, { cache: 'no-store' }).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(req, copy));
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(req, copy));
+        }
         return res;
       }).catch(() => caches.match(req).then(c => c || caches.match('./index.html')))
     );

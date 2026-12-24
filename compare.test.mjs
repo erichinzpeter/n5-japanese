@@ -191,3 +191,11 @@ test('Kleidung: Stufe 1 fragt das Verb, Stufe 2 auch das Kleidungsstück', () =>
   assert.ok(drill.checkDrillAnswer('かぶります', verb));
   assert.ok(!drill.checkDrillAnswer('きます', verb));
 });
+
+test('compareCard: Kana-Zeile lückt in Stufe 1 nur das Muster', () => {
+  assert.deepEqual(cmp.compareCard(YORI, 1).readings, ['でんしゃはバス＿はやいです。']);
+});
+
+test('compareCard: Kana-Zeile lückt in Stufe 2 auch das Adjektiv', () => {
+  assert.deepEqual(cmp.compareCard(YORI, 2).readings, ['でんしゃはバス＿＿です。']);
+});

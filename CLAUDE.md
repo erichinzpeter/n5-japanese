@@ -21,6 +21,8 @@ git push origin main     # deployed automatisch via GitHub Pages
 - `cloze.js`     — Lückensatz für die Wiedervorlage nach einem Fehler (pure module, `node --test`)
 - `drill.js`     — Durchkonjugieren: Felder pro Verb/Adjektiv + Antwortprüfung (pure module, `node --test`)
 - `compare.js`   — Tipp-Decks Vergleiche + Adjektive im Satz + Verben im Satz: Lücken und Stufen (pure module, `node --test`)
+- `dictionary-search.js` — Suche und Reihenfolge im Nachschlage-Wörterbuch (pure module, `node --test`)
+- `data/dictionary.js` — `const DICTIONARY` (rund 21.700 Einträge aus JMdict, generiert von `tools/build-dictionary.py`; nur Liste/Suche, nie in Übungen; Quellenangabe CC BY-SA 4.0 muss sichtbar bleiben)
 - `data/comparisons.js` — `const COMPARISONS` (40 Einträge)
 - `data/adjsentences.js` — `const ADJ_SENTENCES` (40 Einträge)
 - `data/verbsentences.js` — `const VERB_SENTENCES` (62 Einträge)

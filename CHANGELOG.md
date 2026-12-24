@@ -4,6 +4,41 @@
 
 ---
 
+## [3.33.0] — 2026-12-24
+
+### Neu
+
+- **Wörterbuch mit rund 21.000 zusätzlichen Wörtern.** Die Suche in der Liste findet sie auf Deutsch, Japanisch und Romaji, unter den eigenen Lernwörtern. Verben und Adjektive zeigen ihre Formen. In den Übungen kommen sie nicht vor. Quelle: JMdict (EDRDG, CC BY-SA 4.0).
+- **Zurück-Geste bleibt in der App.** Sie führt aus Runde, Dialog oder Thema eine Ebene zurück.
+- **Tipp-Modi nehmen auch Romaji an.** Ohne japanische Tastatur waren „Sätze“ und „Durchkonjugieren“ nicht lösbar. Jetzt zählen Hiragana, Kanji und Romaji (kudasai = ください, dewa = では). Solange nichts eingetragen ist, heißt der Knopf „Weiß ich nicht“ statt „Prüfen“.
+- **Querformat auf dem Handy.** Karte links, Bedienung rechts.
+- **Lesung in „Sätze“ schon vor der Antwort.** Unter dem Satz steht die Kana-Zeile mit denselben Lücken.
+
+### Geändert
+
+- **Ein Deck „Sätze“ statt drei.** Vergleiche, Adjektive im Satz und Verben im Satz stehen jetzt als Thema im Startdialog. Der Lernstand bleibt erhalten. Die neun Decks passen im 3×3-Raster wieder ohne Scrollen auf den Startbildschirm.
+- **Die Karte nutzt die freie Höhe**, statt Beispiele unten abzuschneiden.
+- Die Suche zeigt ganze Wörter vor Teiltreffern: „inu“ findet zuerst 犬.
+- Größere Tippflächen, besserer Kontrast, Listen und Startdialog per Tastatur bedienbar.
+
+### Behoben
+
+- **Die App lief nicht offline.** Der Service Worker wollte zwei Bilder laden, die es nicht gibt, und installierte sich deshalb gar nicht. Ein Test prüft jetzt, dass alle Dateien der Liste existieren.
+- Durchkonjugieren: Die nächste Karte stand mitten im Scroll, und „Prüfen“ lag unter dem Bildschirmrand.
+- Startdialog: „Start“ war im Querformat nicht erreichbar, und Enter startete die Runde auch auf anderen Knöpfen.
+- Die verdeckte Kartenseite war per Tab und Screenreader erreichbar und verriet die Lösung.
+- Ein Doppeltipp auf „Wusste ich“ drehte gleich die nächste Karte um.
+- „Nochmal“ nach „Trotzdem üben“ startet wieder eine freie Runde.
+- „Sätze“: Die Kopfzeile nannte das gesuchte Muster schon vor der Antwort.
+- Grammatikkarten: Die Kana-Zeile der Lösung ist gefüllt, wenn die Antwort selbst Kana ist.
+- Lange Verb- und Adjektivformen bekommen die volle Breite, statt mitten im Wort umzubrechen.
+- Liste: Ein Tipp in ein aufgeklapptes Detail klappt es nicht mehr zu.
+
+### Entfernt
+
+- Modus „Konjugation“. „Durchkonjugieren“ übt dieselben Formen, auch einzeln über die Formenauswahl.
+- Diagnosewerkzeuge für den gelösten Android-Sprachfehler (`?dev=…`, `?tts…`) und ungenutztes CSS. Das Startbild ist als WebP 102 KB statt 846 KB groß.
+
 ## [3.32.0] — 2026-10-23
 
 ### Neu
