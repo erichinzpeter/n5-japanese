@@ -8,7 +8,8 @@
 
 ### Neu
 
-- **Titelbild im Winter.** Dieselbe Szene mit Fuji, See und Pagode, jetzt verschneit. Die Vögel fliegen weiter.
+- **Titelbild im Winter.** Dieselbe Szene mit Fuji, See und Pagode, jetzt verschneit.
+- **Kraniche statt Strichvögel.** Drei japanische Kraniche in Pixel-Art fliegen über den Fuji, schlagen mit den Flügeln und gleiten.
 - **Automatische Prüfung (CI).** Jeder Pull Request durchläuft Tests, einen Browser-Durchlauf aller Decks samt Offline-Start und die Prüfung, ob der Cache-Name erhöht wurde. Veröffentlicht wird nur, wenn Tests und Browser-Durchlauf bestehen.
 
 ---

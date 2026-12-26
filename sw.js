@@ -29,6 +29,7 @@ const ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './assets/fuji-winter.webp',
+  './assets/crane.png',
   './assets/silence.wav'
 ];
 
