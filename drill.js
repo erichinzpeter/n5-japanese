@@ -16,6 +16,10 @@ const drillGodan = (typeof module !== 'undefined' && module.exports)
   ? require('./conjugate.js').GODAN
   : { I: GODAN_I, A: GODAN_A };
 
+// „müssen“: ない-Form, ない → なければなりません. Die übrigen Endungen bedeuten dasselbe und
+// zählen als richtig. Auch compare.js nutzt die Liste.
+const DRILL_MUST_ENDINGS = ['なければなりません', 'なければいけません', 'なくてはなりません', 'なくてはいけません', 'ないといけません'];
+
 // Hängt `suffix` an jede Schreibweise an: 速い／早い + です → 速いです／早いです.
 function drillPlus(form, suffix) {
   const add = text => text.split('／').map(t => t + suffix).join('／');
@@ -54,6 +58,7 @@ const DRILL_VERB_COMMON_RULES = {
   teimasu: 'て-Form + います',
   tai: 'ます-Stamm + たい',
   mashou: 'ます → ましょう',
+  nakereba: 'ない-Form, ない → なければなりません',
 };
 const DRILL_GODAN_TE_HINT = {
   'う': 'う・つ・る → って', 'つ': 'う・つ・る → って', 'る': 'う・つ・る → って',
@@ -139,8 +144,9 @@ function drillVerb(c, byLabel, item) {
   const ctx = { group: c.group, reading: drillFirst(item.reading), word: drillFirst(dict.word) };
   // Grundform = die Form, auf der die Regel arbeitet.
   const baseFor = { plain: masu, masen: masu, mashita: masu, masendeshita: masu, mashou: masu, tai: masu,
-    nakatta: nai, teimasu: byLabel('て-Form') };
-  const f = (key, row, col, form) => drillField(key, row, col, form, [], drillVerbRule(key, ctx), baseFor[key] || dict);
+    nakatta: nai, nakereba: nai, teimasu: byLabel('て-Form') };
+  const f = (key, row, col, form, variants) => drillField(key, row, col, form, variants, drillVerbRule(key, ctx), baseFor[key] || dict);
+  const [must, ...mustVariants] = DRILL_MUST_ENDINGS.map(ending => drillSwap(nai, 'ない', ending));
   return {
     kind: c.kind, group: c.group,
     groupNote: drillVerbNote(c, item),
@@ -157,7 +163,8 @@ function drillVerb(c, byLabel, item) {
       byLabel('ています-Form') && f('teimasu', 'ています-Form', null, byLabel('ています-Form')),
       f('tai',          'たい-Form',        null,      drillSwap(masu, 'ます', 'たい')),
       f('mashou',       'ましょう-Form',    null,      drillSwap(masu, 'ます', 'ましょう')),
-    ].filter(Boolean),   // ある und いる haben keine ています-Form
+      ctx.reading !== 'ある' && f('nakereba', 'müssen (höflich)', null, must, mustVariants),
+    ].filter(Boolean),   // ある und いる haben keine ています-Form, ある auch kein „müssen“
   };
 }
 
@@ -243,6 +250,7 @@ const DRILL_FORM_GROUPS = {
     { id: 'teimasu', label: 'ています',        keys: ['teimasu'] },
     { id: 'tai',     label: 'たい',            keys: ['tai'] },
     { id: 'mashou',  label: 'ましょう',        keys: ['mashou'] },
+    { id: 'nakereba', label: 'なければなりません', keys: ['nakereba'] },
   ],
   adj: [
     { id: 'plain',   label: 'Grundform',        keys: ['plain'] },
@@ -291,5 +299,5 @@ function drillSrsId(item, key) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { drillForms, drillFormsFor, DRILL_FORM_GROUPS, checkDrillAnswer, drillSrsId };
+  module.exports = { drillForms, drillFormsFor, DRILL_FORM_GROUPS, DRILL_MUST_ENDINGS, checkDrillAnswer, drillSrsId };
 }

@@ -4,6 +4,14 @@
 
 ---
 
+## [3.34.0] — 2026-12-26
+
+### Neu
+
+- **„Müssen“ üben: 〜なければなりません.** Beim Durchkonjugieren der Verben gibt es die Form als eigene Kachel. Dazu kommen zehn Lückensätze unter „Sätze“ → „Verben“: erst nur die Endung, später die ganze Form. なければいけません, なくてはなりません, なくてはいけません und ないといけません zählen auch als richtig.
+
+---
+
 ## [3.33.0] — 2026-12-24
 
 ### Neu

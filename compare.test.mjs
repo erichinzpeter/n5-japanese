@@ -161,15 +161,15 @@ test('ADJ_SENTENCES: 40 Einträge, je eine ^-Lücke, Zählung', () => {
   assert.deepEqual([count('kute'), count('adverb'), count('naru')], [14, 13, 13]);
 });
 
-test('VERB_SENTENCES: 62 Einträge, Formlücken in beiden Stufen, Zählung', () => {
-  assert.equal(VERB_SENTENCES.length, 62);
+test('VERB_SENTENCES: 72 Einträge, Formlücken in beiden Stufen, Zählung', () => {
+  assert.equal(VERB_SENTENCES.length, 72);
   for (const e of VERB_SENTENCES) {
     assert.ok(cmp.compareCard(e, 1).gaps.length >= 1, `${e.id}: Stufe 1 ohne Lücke`);
     assert.ok(cmp.compareCard(e, 2).gaps.some(g => g.kind === 'adj'), `${e.id}: Stufe 2 ohne Formlücke`);
   }
   const count = p => VERB_SENTENCES.filter(e => e.pattern === p).length;
-  assert.deepEqual(['hougaii', 'koto', 'tari', 'bakari', 'order', 'teiru', 'temoii', 'naide', 'kleidung'].map(count),
-    [10, 6, 5, 4, 6, 6, 7, 6, 12]);
+  assert.deepEqual(['hougaii', 'koto', 'tari', 'bakari', 'order', 'teiru', 'temoii', 'naide', 'kleidung', 'nakereba'].map(count),
+    [10, 6, 5, 4, 6, 6, 7, 6, 12, 10]);
 });
 
 test('Formlücken-Label: Verbform bei Verb-Mustern, Adjektiv bei Vergleichen', () => {
@@ -179,6 +179,16 @@ test('Formlücken-Label: Verbform bei Verb-Mustern, Adjektiv bei Vergleichen', (
   assert.equal(cmp.compareCard(YORI, 2).gaps[1].label, 'Adjektiv');
   for (const k of ['hougaii', 'koto', 'tari', 'bakari', 'order', 'teiru', 'temoii', 'naide'])
     assert.equal(cmp.COMPARE_PATTERNS[k].form, 'Verbform');
+});
+
+test('nakereba: gleichwertige Endungen zählen in beiden Stufen', () => {
+  const e = VERB_SENTENCES.find(x => x.pattern === 'nakereba' && x.lines[0].jp.includes('{{来^'));
+  const [ending] = cmp.compareCard(e, 1).gaps;
+  const [form] = cmp.compareCard(e, 2).gaps;
+  assert.ok(drill.checkDrillAnswer('ないといけません', ending));
+  assert.ok(drill.checkDrillAnswer('来ないといけません', form));
+  assert.ok(drill.checkDrillAnswer('こなくてはいけません', form));
+  assert.ok(!drill.checkDrillAnswer('きなければなりません', form));
 });
 
 test('Kleidung: Stufe 1 fragt das Verb, Stufe 2 auch das Kleidungsstück', () => {

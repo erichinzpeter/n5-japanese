@@ -25,7 +25,7 @@ git push origin main     # deployed automatisch via GitHub Pages
 - `data/dictionary.js` — `const DICTIONARY` (rund 21.700 Einträge aus JMdict, generiert von `tools/build-dictionary.py`; nur Liste/Suche, nie in Übungen; Quellenangabe CC BY-SA 4.0 muss sichtbar bleiben)
 - `data/comparisons.js` — `const COMPARISONS` (40 Einträge)
 - `data/adjsentences.js` — `const ADJ_SENTENCES` (40 Einträge)
-- `data/verbsentences.js` — `const VERB_SENTENCES` (62 Einträge)
+- `data/verbsentences.js` — `const VERB_SENTENCES` (72 Einträge)
 - `furigana.js`  — Lesung eines Kanji im Beispielsatz per Ausrichtung von Satz und Kana-Zeile (pure module, `node --test`)
 - `data/kanji.js`    — const KANJI (170 Einträge)
 - `data/vocab.js`    — const VOCAB (1029 Einträge: 433 easy / 596 adv)
