@@ -88,7 +88,10 @@ function loadModalPrefs() {
 
 function saveModalPrefs(deck, mode, direction, count, form, drillGroups) {
   const prefs = loadModalPrefs();
-  prefs[deck] = { mode, direction, count, form, drillGroups };
+  const groups = drillGroupsFor(deck);
+  // allForms: wer alle Formen übt, bekommt später ergänzte Formen automatisch dazu.
+  const allForms = !!groups && !!drillGroups && drillGroups.length === groups.length;
+  prefs[deck] = { mode, direction, count, form, drillGroups, allForms };
   localStorage.setItem(MODAL_PREFS_KEY, JSON.stringify(prefs));
 }
 
@@ -185,7 +188,9 @@ function openStartModal(homeDeck) {
   if (groupDefs) {
     const known = groupDefs.map(g => g.id);
     const saved = Array.isArray(prefs.drillGroups) ? prefs.drillGroups.filter(id => known.includes(id)) : [];
-    state.drillGroups = saved.length ? saved : known;
+    // Ältere Einstellungen haben kein allForms und kennen なければなりません noch nicht.
+    const allForms = prefs.allForms ?? known.every(id => id === 'nakereba' || saved.includes(id));
+    state.drillGroups = saved.length && !allForms ? saved : known;
   } else state.drillGroups = null;
 
   document.getElementById('start-modal-title').textContent = DECK_TITLES[homeDeck] || 'Üben';

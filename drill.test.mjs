@@ -23,11 +23,12 @@ test('Verb: vorgegeben ist die ます-Form', () => {
   assert.deepEqual(drill.drillForms(KAU).given, { word: '買います', reading: 'かいます' });
 });
 
-test('Verb: alle elf Felder für 買う', () => {
+test('Verb: alle zwölf Felder für 買う', () => {
   assert.deepEqual(words(KAU), {
     plain: '買う', nai: '買わない', ta: '買った', nakatta: '買わなかった',
     masen: '買いません', mashita: '買いました', masendeshita: '買いませんでした',
     te: '買って', teimasu: '買っています', tai: '買いたい', mashou: '買いましょう',
+    nakereba: '買わなければなりません',
   });
 });
 
@@ -214,12 +215,25 @@ const note = item => drill.drillForms(item).groupNote;
 const rule = (item, key) => field(item, key).rule;
 const keysOf = (item, ids) => drill.drillFormsFor(item, ids).fields.map(f => f.key);
 
+test('müssen: Formen, gleichwertige Endungen, nicht bei ある', () => {
+  assert.equal(words(TABERU).nakereba, '食べなければなりません');
+  assert.equal(readings(KURU).nakereba, 'こなければなりません');
+  assert.equal(words(BENKYOU).nakereba, '勉強しなければなりません');
+  assert.equal(words(ARU).nakereba, undefined);
+  const f = field(KAU, 'nakereba');
+  for (const ok of ['買わなければなりません', 'かわなければいけません', 'かわなくてはなりません', 'かわなくてはいけません', '買わないといけません'])
+    assert.ok(drill.checkDrillAnswer(ok, f), ok);
+  for (const wrong of ['買あなければなりません', '買わなければ', '買わなくてもいいです'])
+    assert.ok(!drill.checkDrillAnswer(wrong, f), wrong);
+  assert.ok(f.rule.endsWith('買わない → 買わなければなりません'));
+});
+
 test('drillFormsFor: Verb-Gruppen', () => {
   assert.deepEqual(keysOf(KAU, ['te']), ['te']);
   assert.deepEqual(keysOf(KAU, ['polite']), ['masen', 'mashita', 'masendeshita']);
   assert.equal(drill.drillFormsFor(KAU, ['te']).full, false);
-  assert.equal(keysOf(KAU, null).length, 11);
-  assert.equal(keysOf(KAU, []).length, 11);
+  assert.equal(keysOf(KAU, null).length, 12);
+  assert.equal(keysOf(KAU, []).length, 12);
   assert.equal(drill.drillFormsFor(KAU, null).full, true);
   assert.equal(drill.drillFormsFor(KAU, drill.DRILL_FORM_GROUPS.verb.map(g => g.id)).full, true);
   assert.equal(drill.drillFormsFor(KAU, ['te']).given.word, '買います');

@@ -81,6 +81,18 @@ const VERB_SENTENCES = [
   { id: "verb60", pattern: "kleidung", de: "Mein Vater trägt eine Brille.", lines: [{ jp: "父は{{眼鏡}}を{かけて}います。", reading: "ちちは{{めがね}}を{かけて}います。" }] },
   { id: "verb61", pattern: "kleidung", de: "Sie trägt eine schwarze Hose und ein blaues Hemd.", lines: [{ jp: "黒い{{ズボン}}を{はいて|履いて}、青い{{シャツ}}を{着て}います。", reading: "くろい{{ズボン}}を{はいて|はいて}、あおい{{シャツ}}を{きて}います。" }] },
   { id: "verb62", pattern: "kleidung", de: "Wenn man das Haus betritt, zieht man die Schuhe aus.", lines: [{ jp: "家に入るときは、{{靴}}を{脱ぎます}。", reading: "いえにはいるときは、{{くつ}}を{ぬぎます}。" }] },
+
+  // ===== 〜なければなりません (müssen) =====
+  { id: "verb63", pattern: "nakereba", de: "Ich muss Medizin nehmen.", lines: [{ jp: "薬を{{飲ま^なければなりません}}。", reading: "くすりを{{のま^なければなりません}}。" }] },
+  { id: "verb64", pattern: "nakereba", de: "Morgen muss ich früh aufstehen.", lines: [{ jp: "明日は早く{{起き^なければなりません}}。", reading: "あしたははやく{{おき^なければなりません}}。" }] },
+  { id: "verb65", pattern: "nakereba", de: "Ich muss jetzt nach Hause gehen.", lines: [{ jp: "もう{{帰ら^なければなりません}}。", reading: "もう{{かえら^なければなりません}}。" }] },
+  { id: "verb66", pattern: "nakereba", de: "Heute Abend muss ich Hausaufgaben machen.", lines: [{ jp: "今晩、宿題を{{し^なければなりません}}。", reading: "こんばん、しゅくだいを{{し^なければなりません}}。" }] },
+  { id: "verb67", pattern: "nakereba", de: "Hier muss man die Schuhe ausziehen.", lines: [{ jp: "ここで靴を{{脱が^なければなりません}}。", reading: "ここでくつを{{ぬが^なければなりません}}。" }] },
+  { id: "verb68", pattern: "nakereba", de: "Ich muss jeden Tag Kanji auswendig lernen.", lines: [{ jp: "毎日、漢字を{{覚え^なければなりません}}。", reading: "まいにち、かんじを{{おぼえ^なければなりません}}。" }] },
+  { id: "verb69", pattern: "nakereba", de: "Du musst auch morgen in die Schule kommen.", lines: [{ jp: "明日も学校に{{来^なければなりません}}。", reading: "あしたもがっこうに{{こ^なければなりません}}。" }] },
+  { id: "verb70", pattern: "nakereba", de: "Wir müssen an der nächsten Station aussteigen.", lines: [{ jp: "次の駅で{{降り^なければなりません}}。", reading: "つぎのえきで{{おり^なければなりません}}。" }] },
+  { id: "verb71", pattern: "nakereba", de: "Muss ich jetzt bezahlen?", lines: [{ jp: "今、お金を{{払わ^なければなりません}}か。", reading: "いま、おかねを{{はらわ^なければなりません}}か。" }] },
+  { id: "verb72", pattern: "nakereba", de: "Es gibt keinen Bus, deshalb muss ich bis zum Bahnhof zu Fuß gehen.", lines: [{ jp: "バスがないから、駅まで{{歩か^なければなりません}}。", reading: "バスがないから、えきまで{{あるか^なければなりません}}。" }] },
 ];
 
 if (typeof module !== 'undefined' && module.exports) module.exports = VERB_SENTENCES;
