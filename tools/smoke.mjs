@@ -53,7 +53,8 @@ async function openHome(page) {
 }
 async function homeReady(page) {
   await page.waitForSelector('#screen-home.active .deck-card');
-  await page.waitForSelector('#splash', { state: 'hidden' });
+  // Schneller Start: Splash ist entfernt. Langsamer Start: Er bleibt mit .hidden (transparent) stehen.
+  await page.waitForSelector('#splash:not(.hidden)', { state: 'detached' });
 }
 
 // Ein Durchgang je Modus bzw. je Satz-Thema; Decks mit nur einem Modus zeigen keine Knöpfe.
