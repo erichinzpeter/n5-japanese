@@ -1,0 +1,112 @@
+#!/usr/bin/env node
+// Browser-Durchlauf: startet jedes Deck in jedem Modus und die App einmal offline. Findet,
+// was die Node-Tests nicht sehen: falsche Script-Reihenfolge, doppelte globale Namen,
+// fehlende Dateien, Laufzeitfehler beim Rendern.
+//
+// Braucht playwright-core oder playwright (über NODE_PATH). BROWSER_CHANNEL=chrome nimmt das
+// installierte Chrome.
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const loadPlaywright = () => {
+  try { return require('playwright-core'); } catch { return require('playwright'); }
+};
+const { chromium } = loadPlaywright();
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
+  '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg' };
+const server = createServer(async (req, res) => {
+  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+  try {
+    const body = await readFile(join(ROOT, path.endsWith('/') ? path + 'index.html' : path));
+    res.writeHead(200, { 'Content-Type': TYPES[extname(path)] || 'text/html' }).end(body);
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const url = `http://127.0.0.1:${server.address().port}/`;
+
+const problems = [];
+const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
+
+// Eigener Context je Prüfung: getrennter localStorage, deshalb können sie parallel laufen.
+async function check(name, run) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  const state = { where: name };
+  const report = text => problems.push(`${state.where}: ${text}`);
+  page.setDefaultTimeout(15_000);
+  page.on('pageerror', e => report(e.message));
+  page.on('response', r => { if (r.status() >= 400) report(`${r.status()} ${r.url()}`); });
+  try { return await run({ context, page, state, report }); }
+  catch (e) { report(e.message); }
+  finally { await context.close(); }
+}
+
+async function openHome(page) {
+  await page.goto(url);
+  await homeReady(page);
+}
+async function homeReady(page) {
+  await page.waitForSelector('#screen-home.active .deck-card');
+  await page.waitForSelector('#splash', { state: 'hidden' });
+}
+
+// Ein Durchgang je Modus bzw. je Satz-Thema; Decks mit nur einem Modus zeigen keine Knöpfe.
+async function checkDeck(deck, { page, state, report }) {
+  for (let i = 0, count = 1; i < count; i++) {
+    state.where = `Deck ${deck}, Auswahl ${i + 1}`;
+    await openHome(page);
+    await page.click(`.deck-card[data-deck="${deck}"]`);
+    const choices = page.locator('#modal-topic-toggle .mode-btn:visible, #modal-mode-toggle .mode-btn:visible');
+    count = Math.max(1, await choices.count());
+    if (count > 1) await choices.nth(i).click();
+    await page.click('#modal-start-btn');
+    await page.waitForSelector('#screen-session.active');
+    const text = await page.locator('#drill-panel:visible, #card-wrap:visible').first().innerText();
+    if (!text.trim()) report('leere Karte');
+    if (await page.locator('.drill-input:visible').count()) {
+      // Klicks direkt nach dem Kartenwechsel ignoriert die App (isFreshCard).
+      await page.waitForFunction(() => !isFreshCard());
+      await page.click('#drill-btn');
+      await page.waitForSelector('#drill-result.wrong');
+    }
+    rounds++;
+  }
+}
+
+let rounds = 0;
+try {
+  const decks = await check('Start', async ({ page }) => {
+    await openHome(page);
+    return page.locator('.deck-card').evaluateAll(els => els.map(el => el.dataset.deck));
+  }) || [];
+  if (!decks.length) problems.push('Start: keine Decks gefunden');
+
+  const queue = decks.map(deck => () => check(deck, ctx => checkDeck(deck, ctx)));
+  queue.push(() => check('Offline', async ({ context, page }) => {
+    await openHome(page);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await context.setOffline(true);
+    await page.reload();
+    await homeReady(page);
+    await page.click('.deck-card[data-deck="kanji"]');
+    await page.click('#modal-start-btn');
+    await page.waitForSelector('#screen-session.active');
+  }));
+  const worker = async () => { while (queue.length) await queue.shift()(); };
+  await Promise.all(Array.from({ length: 3 }, worker));
+  console.log(`${decks.length} Decks, ${rounds} Runden, Offline-Start`);
+} finally {
+  await browser.close();
+  server.close();
+}
+if (problems.length) {
+  console.error('Probleme:\n  ' + [...new Set(problems)].join('\n  '));
+  process.exit(1);
+}
+console.log('Keine Fehler');

@@ -4,6 +4,15 @@
 
 ---
 
+## [3.35.0] — 2026-12-26
+
+### Neu
+
+- **Titelbild im Winter.** Dieselbe Szene mit Fuji, See und Pagode, jetzt verschneit. Die Vögel fliegen weiter.
+- **Automatische Prüfung (CI).** Jeder Pull Request durchläuft Tests, einen Browser-Durchlauf aller Decks samt Offline-Start und die Prüfung, ob der Cache-Name erhöht wurde. Veröffentlicht wird nur, wenn Tests und Browser-Durchlauf bestehen.
+
+---
+
 ## [3.34.0] — 2026-12-26
 
 ### Neu
