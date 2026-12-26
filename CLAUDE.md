@@ -6,7 +6,9 @@ Hosting: GitHub Pages (push → deploy automatisch)
 ## Commands
 
 open index.html          # lokal im Browser öffnen (kein Server nötig)
-git push origin main     # deployed automatisch via GitHub Pages
+node --test              # Unit- und Datentests
+node tools/smoke.mjs # Browser-Durchlauf aller Decks + Offline-Start (braucht playwright-core)
+git push origin main     # deployed automatisch via GitHub Pages, sofern die CI besteht
 
 ## Dateirollen
 
@@ -39,6 +41,7 @@ git push origin main     # deployed automatisch via GitHub Pages
 
 ## Konventionen
 
+- CI (`.github/workflows/ci.yml`): Tests, Browser-Durchlauf und bei PRs die Prüfung des Cache-Namens; `pages.yml` deployed nur danach.
 - Kein npm, kein Build. Änderungen direkt in den Dateien, im Browser testen.
 - `sw.js`: Cache-Name (`n5-vX`) bei jeder inhaltlichen Dateiänderung inkrementieren.
 - `index.html`: `<div class="app-version">` bei jedem Feature-Release auf die neue Versionsnummer setzen (SemVer).

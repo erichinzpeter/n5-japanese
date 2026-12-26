@@ -2255,7 +2255,7 @@ body {
   transform: scale(0.98);
 }
 
-/* ===== FUJI BANNER (static image + flapping ASCII birds) ===== */
+/* ===== FUJI BANNER (Bild + fliegende Kraniche) ===== */
 .fuji-banner {
   position: relative;
   width: 100%;
@@ -2264,7 +2264,7 @@ body {
   margin-bottom: 14px;
   border-radius: var(--radius);
   overflow: hidden;
-  background-image: url('assets/fuji-banner.webp');
+  background-image: url('assets/fuji-winter.webp');
   background-size: cover;
   background-position: center 35%;
   background-color: #1a1430;
@@ -2281,59 +2281,48 @@ body {
   z-index: 2;
 }
 
-.fuji-bird {
+/* Drei Kraniche: Die Gruppe fliegt (.fuji-flock), jeder wippt für sich (.fuji-crane) und
+   schlägt mit den Flügeln (span). --beat und --bob versetzen die Takte. */
+.fuji-flock {
   position: absolute;
-  font-family: 'Courier New', ui-monospace, monospace;
-  font-weight: 700;
-  color: #1a1212;
-  text-shadow: 0 0 2px rgba(255, 200, 160, 0.55);
-  line-height: 1;
-  white-space: nowrap;
+  top: 3%;
+  left: 0;
+  width: 100%;
+  animation: craneCross 36s linear -6s infinite;
   will-change: transform;
 }
 
-.fuji-bird::before {
-  display: inline-block;
-  content: 'v';
-  animation: birdFlap 2.4s steps(1) infinite;
+.fuji-crane {
+  position: absolute;
+  animation: craneBob 5s ease-in-out var(--bob) infinite alternate;
+}
+.fuji-crane--1 { left: 64px; top: 4px;  --size: 1;     --beat: 0s;    --bob: 0s; }
+.fuji-crane--2 { left: 24px; top: 21px; --size: 0.75;  --beat: -0.5s; --bob: -1.4s; }
+.fuji-crane--3 { left: 0;    top: 4px;  --size: 0.625; --beat: -1.1s; --bob: -2.6s; }
+
+/* crane.png: 44 Bilder à 48 × 44 px nebeneinander — drei Flügelschläge, dann Gleiten. */
+.fuji-crane span {
+  display: block;
+  width: 48px;
+  height: 44px;
+  background: url('assets/crane.png') 0 0 / 2112px 44px;
+  image-rendering: pixelated;
+  transform: scale(var(--size));
+  transform-origin: 0 0;
+  animation: craneFlap 3.9s steps(44) var(--beat) infinite;
 }
 
-.fuji-bird--1 {
-  font-size: 44px;
-  animation: birdFly1 50s linear infinite;
+@keyframes craneFlap { to { background-position-x: -2112px; } }
+
+@keyframes craneBob {
+  from { transform: translateY(-2px); }
+  to   { transform: translateY(3px); }
 }
 
-.fuji-bird--2 {
-  font-size: 34px;
-  animation: birdFly2 50s linear infinite;
-}
-
-.fuji-bird--2::before {
-  animation-delay: -1.5s;
-}
-
-/* Gentle 4-state flap, no extremes. translateY compensates per-glyph baseline drift. */
-@keyframes birdFlap {
-  0%, 24%   { content: '\2323'; transform: translateY(-0.2em); }  /* ⌣ lifted to match others */
-  25%, 49%  { content: '\203E'; transform: translateY(0); }        /* ‾ */
-  50%, 74%  { content: '\2322'; transform: translateY(-0.2em); }        /* ⌢ */
-  75%, 100% { content: '\203E'; transform: translateY(0); }        /* ‾ */
-}
-
-/* Mid-to-right drift with vertical bob; spread far apart vertically */
-@keyframes birdFly1 {
-  0%   { left: 8%;  top: 10%; }
-  25%  { left: 30%; top: 12%; }
-  50%  { left: 55%; top: 9%; }
-  75%  { left: 80%; top: 13%; }
-  100% { left: 110%; top: 11%; }
-}
-
-@keyframes birdFly2 {
-  0%   { left: 35%; top: 24%; }
-  30%  { left: 55%; top: 22%; }
-  60%  { left: 78%; top: 26%; }
-  100% { left: 112%; top: 24%; }
+@keyframes craneCross {
+  from { transform: translate(-130px, 8px); }
+  50%  { transform: translate(48%, -3px); }
+  to   { transform: translate(105%, 5px); }
 }
 
 .fuji-title {
@@ -2352,18 +2341,16 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fuji-bird,
-  .fuji-bird::before { animation: none; }
-  .fuji-bird--1 { transform: translateX(35%); }
-  .fuji-bird--2 { transform: translateX(60%); }
+  .fuji-flock,
+  .fuji-crane,
+  .fuji-crane span { animation: none; }
+  .fuji-flock { transform: translateX(35%); }
 }
 
 @media (max-width: 480px) {
   /* 16/7 statt 16/9: gibt dem Kanji-des-Tages-Block Platz, Home bleibt scrollfrei */
   .fuji-banner { aspect-ratio: 16 / 7; max-height: 168px; }
   .fuji-title { font-size: 30px; left: 14px; bottom: 10px; }
-  .fuji-bird--1 { font-size: 36px; }
-  .fuji-bird--2 { font-size: 28px; }
 }
 
 /* ===== Bottom Tab Bar (persistent nav) ===== */
@@ -2665,6 +2652,8 @@ body {
 @media (max-height: 700px) {
   #screen-home { padding-top: calc(12px + env(safe-area-inset-top)); }
   .fuji-banner { max-height: 84px; }
+  /* Kraniche passend zum flachen Banner verkleinern; die Breite gleicht den Maßstab aus. */
+  .fuji-birds { width: calc(100% / 0.6); transform: scale(0.6); transform-origin: 0 0; }
   .kotd-card { margin-bottom: 12px; }
 
   .card-front, .card-back { padding: 20px 18px; }
@@ -2675,6 +2664,7 @@ body {
 
 @media (max-height: 600px) {
   .fuji-banner { max-height: 52px; }
+  .fuji-birds { width: calc(100% / 0.4); transform: scale(0.4); }
   .fuji-title { font-size: 22px; bottom: 8px; }
   .deck-card { padding: 8px 4px; gap: 4px; }
   .deck-kanji-preview { font-size: 28px; }

@@ -1,4 +1,4 @@
-const CACHE = 'n5-v114';
+const CACHE = 'n5-v115';
 const ASSETS = [
   './',
   './index.html',
@@ -28,7 +28,8 @@ const ASSETS = [
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './assets/fuji-banner.webp',
+  './assets/fuji-winter.webp',
+  './assets/crane.png',
   './assets/silence.wav'
 ];
 
