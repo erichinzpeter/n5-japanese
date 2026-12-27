@@ -98,8 +98,8 @@ function stroke(points, width = PEN, closed = false) {
       const [nx, ny] = [-(by - ay) / l, (bx - ax) / l];
       const fade = Math.min(1, i / 4, (last - i) / 4);
       // Kurzes Zittern kommt in Schüben, dazwischen läuft der Strich ruhig
-      const burst = Math.min(0.7, Math.max(0.12, noise(seed + n + 130, i / 9) * 1.4));
-      const shift = (noise(seed + n, i / 13) * 0.6 + noise(seed + n + 20, i / 2.7) * burst * (0.75 + vary(75) * 0.2)) * (0.95 + vary(76) * 0.35) * Math.min(1, width / PEN) * fade;
+      const burst = Math.min(0.5, Math.max(0.14, noise(seed + n + 130, i / 9) * 1.2));
+      const shift = (noise(seed + n, i / 13) * 0.6 + noise(seed + n + 20, i / 3.4) * burst * (0.75 + vary(75) * 0.2)) * (0.95 + vary(76) * 0.35) * Math.min(1, width / PEN) * fade;
       const w = width / 2 * (press + noise(seed + n + 50, i / 10) * 0.17 + noise(seed + n + 90, i / 3) * 0.1 + ends[0] * Math.max(0, 1 - i / 5) + ends[1] * Math.max(0, 1 - (last - i) / 5));
       left.push([x + nx * (shift + w), y + ny * (shift + w)]);
       right.unshift([x + nx * (shift - w), y + ny * (shift - w)]);
@@ -133,7 +133,7 @@ const HEADS = {
   side: ([x, y], [cx, cy]) => [[x - 2.5, y - 7], [x - 0.5, y - 1.5], [x - 2, y + 2, 1], [cx + 4.5, cy + 2.5, 1], [cx + 14, cy + 8.5, 1], [cx + 12, cy + 14], [22, 28], [14, 32.5], [4, 34], [-7, 33], [-21, 27], [-31, 13], [-32, -4], [-26, -20], [-12, -31], [4, -33], [19, -27.5], [29, -17]],
   // Mit Schnurrbart: fast rund, der Umriss setzt am Bart aus
 // … spricht er, klappt darunter der Unterkiefer auf
-  bearded: [[14, 17, 1], [23, 21], [29, 25], [27, 31], [16, 36], [3, 37], [-10, 35], [-23, 28], [-32, 14], [-33, -3], [-27, -19], [-14, -30], [3, -33], [18, -28], [28, -17], [33, -3], [34, 5]],
+  bearded: [[13, 17, 1], [20, 22], [24, 26], [22, 31], [13, 35.5], [3, 37], [-10, 35], [-23, 28], [-32, 14], [-33, -3], [-27, -19], [-14, -30], [3, -33], [18, -28], [28, -17], [33, -3], [34, 5]],
   shaded: [[29, 20], [23, 28], [10, 33], [-5, 33], [-20, 27], [-31, 13], [-32, -4], [-26, -20], [-12, -31], [4, -33], [19, -28], [30, -16], [35, -3], [35, 6]],
 };
 
@@ -265,20 +265,20 @@ const FIGURES = {
       back:  () => ['', sideburns(-1) + sideburns(1)],
     },
     // Sakko mit Revers
-    body: view => (view === 'back' ? '' : tie() + lines([[[-9, -117], [-13, -103], [-4, -85]], [[9, -117], [14, -102], [5, -84]]], 2.9) + dotAt(3, -66)),
+    body: view => (view === 'back' ? '' : tie() + lines([[[-8, -115], [-10, -102], [-3, -86]], [[8, -115], [10.5, -101], [4, -85]]], 2.9) + dotAt(3, -66)),
     under: () => dotAt(3, -66),
   },
   maehner: {
     name: 'メーナーさん', latin: 'Mähner', nose: [39, 1], stance: 3, build: 'man', wide: 5, tall: true,
     hair: {
-      front: () => ['', shape([...curls(36, 37, 170, 370, 8, 10, 0, -3), [31, 3], [28, -12, 1], [23, -20], [15, -22, 1], [8, -27], [0, -25, 1], [-8, -28], [-15, -23, 1], [-23, -19], [-28, -10, 1], [-31, 4]])
+      front: () => ['', shape([...curls(36, 36, 172, 368, 10, 7.5, 0, -3), [31, 3], [28, -12, 1], [23, -20], [15, -22, 1], [8, -27], [0, -25, 1], [-8, -28], [-15, -23, 1], [-23, -19], [-28, -10, 1], [-31, 4]])
         + ticks([[[-17, -37], [-14, -33], [-16, -29]], [[9, -39], [7, -32]], [[27, -26], [23, -24]]])],
       side:  () => {
-        const outer = curls(34, 36, 140, 312, 7, 11, -3, -2, 0.55);
+        const outer = curls(34, 35, 140, 312, 9, 8, -3, -2, 0.5);
         return ['', fill([...outer, [18, -27], [9, -25], [2, -20], [-2, -12], [-8, -6], [-9, 3], [-14, 9], [-15, 17], [-20, 22]]) + stroke(outer)
           + stroke([[19, -29], [7, -27], [-2, -21, 1], [-3, -14], [-10, -9, 1], [-12, -2], [-11, 5]]) + stroke([[-13, 10], [-14, 17], [-21, 22], [-28, 21]]) + ticks([[[-6, -36], [-3, -29], [-10, -27], [-11, -33]], [[-29, -17], [-22, -13]], [[-26, 6], [-20, 3], [-23, -3]]])];
       },
-      back:  () => ['', shape(curls(35, 36, 60, 420, 12, 10)) + ticks([[[-9, -29], [-3, -27], [-4, -21]], [[21, -17], [17, -13], [19, -8]], [[-24, -8], [-19, -5], [-20, 1]], [[3, 1], [8, 4], [6, 10]], [[-13, 18], [-8, 21], [-9, 26]]])],
+      back:  () => ['', shape(curls(35, 36, 60, 420, 15, 7.5)) + ticks([[[-9, -29], [-3, -27], [-4, -21]], [[21, -17], [17, -13], [19, -8]], [[-24, -8], [-19, -5], [-20, 1]], [[3, 1], [8, 4], [6, 10]], [[-13, 18], [-8, 21], [-9, 26]]])],
     },
     // Pullover mit V-Ausschnitt
     body: view => (view === 'back' ? '' : stroke([[-8, -117], [1, -98, 1], [9, -118]], 3)),
@@ -348,6 +348,11 @@ const HANDS = {
     () => shape([[0, -3], [3, -8], [6, -10], [8, -7, 1], [12, -8], [12, -4, 1], [15, -2], [12, 0, 1], [13, 4], [7, 6], [1, 4]], 2.7) + stroke([[6, -3], [9, 0]], 2),
   ][n](),
   ball: () => shape([[0, -3], [4, -7], [11, -7], [14, -1], [11, 5], [4, 6], [0, 3]], 2.7) + lines([[[9, -3], [13, -3]], [[9, 1], [13, 1]]], 1.9),
+  // Hand am hängenden Arm: schmaler Fäustling, der Daumen zeigt zum Körper
+  loose: n => [
+    () => shape([[0, -3], [5, -5], [8, -9], [11, -8], [10, -4], [15, -3], [17, 1], [13, 4], [6, 4], [0, 3]], 2.7),
+    () => shape([[0, -3], [4, -5], [6, -9], [9, -9], [9, -4], [13, -4], [16, -1], [15, 3], [8, 5], [1, 3]], 2.7) + stroke([[11, 0], [15, 0.5]], 2),
+  ][n % 2](),
   // Langer Zeigefinger, darunter zwei Fingerlappen
   point: () => shape([[0, -3], [5, -8], [14, -14], [19, -15], [20, -11], [12, -4, 1], [17, -4], [18, 0], [12, 1, 1], [14, 3], [12, 7], [5, 6], [0, 3]], 2.7),
 };
@@ -418,14 +423,14 @@ const POSES = {
   walk:  { left: arm([[-13, -112], [-21, -96], [-33, -84]], 'fist', 135), right: arm([[14, -113], [27, -96], [43, -103]], 'fist', -30), tilt: 4, nod: 0, at: [2, 0], cut: 2, legs: [[[[-8, 0], [-14, 0.42], [-30, 0.76]], 1, 48], [[[9, 0], [16, 0.5], [20, 1]], 1]] },
   run:   { left: arm([[-13, -112], [-27, -100], [-40, -90]], 'fist', 140), right: arm([[13, -112], [28, -94], [44, -108]], 'fist', -44), tilt: 17, nod: -4, at: [3, 0], cut: 0, legs: [[[[-8, 0], [-20, 0.4], [-46, 0.42]], 1, 70], [[[9, 0], [27, 0.28], [34, 0.88]], 1, -14]] },
   // Der Rumpf neigt sich, der Kopf senkt sich, der Arm hängt herab
-  bow:   { left: REST.close, right: arm([[14, -113], [27, -97], [34, -76]], 'ball', 76), tilt: 15, nod: 0, dip: 23, at: [6, 5], cut: 1, legs: TURNED, shift: -8 },
+  bow:   { left: REST.close, right: arm([[14, -113], [27, -97], [34, -76]], 'ball', 76), tilt: 27, nod: 0, dip: 20, at: [5, 6], cut: 1, legs: TURNED, shift: -8 },
   // Hinter dem Tisch: nur Oberkörper
   write: { left: { ...flipArm(arm([[14, -117], [32, -108], [40, -87], [24, -68]], 'fist', 160)), front: true }, right: { ...arm([[13, -119], [30, -109], [37, -86], [24, -70]], 'fist', 165), front: true }, desk: 'paper', nod: 5, at: [1, 1], cut: 1 },
   read:  { left: { ...flipArm(arm([[13, -117], [30, -110], [38, -92], [31, -80]], 'fist', -100)), front: true }, right: { ...arm([[14, -119], [33, -109], [40, -91], [31, -79]], 'fist', -100), front: true }, desk: 'book', nod: -4, at: [-1, 1], cut: 1 },
 };
 
 // Jede Figur geht, liest und steht auf ihre Weise. Schlüssel: Pose, beim Stehen mit Ansicht (talk = spricht)
-const HUNG = arm([[14, -117], [25, -106], [29, -90], [27, -76]], 'fist', 96);
+const HUNG = arm([[14, -117], [25, -106], [29, -90], [28, -77]], 'loose', 92);
 const HIP = { ...back([[-13, -117], [-28, -104], [-39, -86, 1], [-20, -76]]), fixed: true };
 const MANNERS = {
   // eilig: weiter Schritt, vorgebeugt
@@ -435,7 +440,7 @@ const MANNERS = {
   },
   // kleine Schritte, ein Arm ruht
   mariko: {
-    walk: { left: REST.round, right: arm([[13, -113], [23, -99], [31, -84]], 'fist', 50), tilt: 0, legs: [[[[-7, 0], [-9, 0.45], [-20, 0.86]], 1, 34], [[[8, 0], [12, 0.5], [13, 1]], 1]] },
+    walk: { left: REST.round, right: arm([[13, -113], [23, -99], [31, -84]], 'loose', 62), tilt: 0, legs: [[[[-7, 0], [-9, 0.45], [-20, 0.86]], 1, 34], [[[8, 0], [12, 0.5], [13, 1]], 1]] },
     read: { tilt: 3, nod: -10, at: [-2, 1] },
     'stand/side': { left: flipArm(HUNG), right: flipArm(REST.close) },
   },
@@ -448,7 +453,7 @@ const MANNERS = {
   },
   // federnd, mit großen Schritten
   maehner: {
-    walk: { left: arm([[-13, -112], [-27, -103], [-42, -108]], 'fist', 205), right: arm([[14, -113], [25, -98], [34, -82]], 'fist', 60), tilt: -3, at: [1, 0], legs: [[[[-8, 0], [-11, 0.5], [-23, 0.9]], 1, 30], [[[9, 0], [25, 0.4], [31, 0.9]], 1, -20]] },
+    walk: { left: arm([[-13, -112], [-27, -103], [-42, -108]], 'fist', 205), right: arm([[14, -113], [25, -98], [34, -82]], 'loose', 60), tilt: -3, at: [1, 0], legs: [[[[-8, 0], [-11, 0.5], [-23, 0.9]], 1, 30], [[[9, 0], [25, 0.4], [31, 0.9]], 1, -20]] },
     read: { upright: true, tilt: -3, nod: 7, at: [1, 0], legs: STANCES[2].legs },
     'stand/front': { left: flipArm(HUNG), right: HUNG },
     'stand/talk': { left: REST.close, right: arm([[14, -112], [26, -100], [40, -97]], 'open', -8) },
@@ -462,7 +467,7 @@ const MANNERS = {
   },
   // steif, die Arme hängen, kleine Schritte
   nakayama: {
-    walk: { left: flipArm(arm([[14, -117], [26, -104], [31, -88], [33, -75]], 'fist', 80)), right: arm([[14, -117], [26, -106], [32, -91], [38, -79]], 'fist', 60), tilt: 6, at: [4, 1], legs: [[[[-8, 0], [-13, 0.48], [-24, 0.9]], 1, 26], [[[9, 0], [13, 0.5], [18, 1]], 1]] },
+    walk: { left: flipArm(arm([[14, -117], [26, -104], [31, -88], [33, -76]], 'loose', 80)), right: arm([[14, -117], [26, -106], [32, -91], [37, -79]], 'loose', 68), tilt: 6, at: [4, 1], legs: [[[[-8, 0], [-13, 0.48], [-24, 0.9]], 1, 26], [[[9, 0], [13, 0.5], [18, 1]], 1]] },
     read: { upright: true, tilt: 2, nod: -5, at: [0, 0], legs: STANCES[1].legs },
     'stand/front': { left: flipArm(HUNG), right: flipArm(REST.round) },
     'stand/talk': { left: REST.round, right: HUNG },
@@ -547,7 +552,7 @@ function drawArm(a, watch, holds) {
   const wrist = watch && a.hand
     ? place(x, y, `<rect x="-9" y="-4.5" width="6.5" height="9" rx="2" fill="${PAPER}" stroke="${INK}" stroke-width="2.4"/>`, Math.atan2(y - py, x - px) * 180 / Math.PI) : '';
   const halo = a.halo ? `<path d="${poly(sample(a.line).flat())}" fill="none" stroke="${PAPER}" stroke-width="12"/>` : '';
-  return halo + stroke(a.line) + wrist + (a.hand ? place(x, y, HANDS[a.hand]((a.hand !== 'fist' ? [0, 1, 2, 3] : holds ? [0, 3, 4, 3] : [5, 0, 2, 4, 5, 3])[(drawing + (a.mirrored ? 1 : 0) + Math.round(Math.abs(x))) % (a.hand === 'fist' && !holds ? 6 : 4)]), a.mirrored ? -a.angle : a.angle, a.mirrored ? -1.05 : 1.05, 1.05) : '');
+  return halo + stroke(a.line) + wrist + (a.hand ? place(x, y, HANDS[a.hand]((a.hand !== 'fist' ? [0, 1, 2, 3] : holds ? [0, 3, 4, 3] : [5, 0, 2, 4, 5, 3])[(drawing + (a.mirrored ? 1 : 0) + Math.round(Math.abs(x))) % (a.hand === 'fist' && !holds ? 6 : 4)]), a.mirrored ? -a.angle : a.angle, a.mirrored ? -1.05 : 1.05, a.hand === 'loose' ? -1 : 1.05) : '');
 }
 
 function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip = false, talk = false, hold, marks = [] } = {}) {
