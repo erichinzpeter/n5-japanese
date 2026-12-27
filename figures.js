@@ -15,6 +15,7 @@ const fract = v => v - Math.floor(v);
 // Jede Zeichnung hat ihr eigenes Zittern, damit keine zwei Köpfe deckungsgleich sind; gleiche Angaben → gleiches Bild
 let drawing = 0;
 let weight = 1; // Stiftdruck dieser Zeichnung
+let bow = 0; // Krümmung des Oberkörpers in Grad, gemessen am Hals
 const hash = text => [...text].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 9973, 7);
 
 // Zufall zwischen −1 und 1, einmal je Zeichnung und Merkmal
@@ -29,8 +30,20 @@ function noise(seed, t) {
   return random(seed, i) * (1 - s) + random(seed, i + 1) * s;
 }
 
+// Krümmt den Oberkörper vom Saum aus nach vorn: der Rücken wird ein Bogen, die Beine bleiben stehen
+function bent([x, y, corner], degrees = bow) {
+  const up = -60 - y;
+  if (!degrees || up <= 0) return [x, y, corner];
+  const full = degrees * Math.PI / 180;
+  const reach = Math.min(up, 52); // darüber geht es gerade weiter
+  const angle = full * reach / 52;
+  const along = 52 / full;
+  return [along * (1 - Math.cos(angle)) + (up - reach) * Math.sin(angle) + x * Math.cos(angle), -60 - along * Math.sin(angle) - (up - reach) * Math.cos(angle) + x * Math.sin(angle), corner];
+}
+
 // Kurve durch alle Punkte, an Ecken ([x, y, 1]) geteilt; liefert dicht abgetastete Teilstücke
 function sample(points, closed = false) {
+  if (bow) points = points.map(q => bent(q));
   // Jeder Stützpunkt sitzt ein wenig daneben, damit nichts spiegelgleich wirkt
   const at = drawing + points[0][0] * 0.7 + points[0][1] * 0.9;
   const xs = points.map(q => q[0]);
@@ -309,7 +322,7 @@ const FIGURES = {
   },
 };
 
-function dotAt(x, y) { return `<circle cx="${x}" cy="${y}" r="1.9" fill="${INK}"/>`; }
+function dotAt(...at) { const [x, y] = bent(at).map(num); return `<circle cx="${x}" cy="${y}" r="1.9" fill="${INK}"/>`; }
 function clip(x, y, angle) { return place(x, y, fill([[-6, -2, 1], [-1, -2.8], [6, -1.6, 1], [6.4, 1.8, 1], [0, 2.6], [-5.6, 2.2, 1]]), angle + vary(60) * 9); }
 // Helle Lücken zwischen den Schraffen in schwarzem Haar
 function flecks(list) {
@@ -382,6 +395,8 @@ const STAND = [[[[-9, 0], [-10, 0.5], [-11, 1]], -1], [[[8, 0], [13, 0.5], [20, 
 const TURNED = [[[[-8, 0], [-9, 0.5], [-13, 0.99]], 1], [[[9, 0], [13, 0.5], [17, 1]], 1]]; // beide Füße nach rechts
 const STEPPING = [[[[-8, 0], [-14, 0.5], [-20, 0.97]], 1, 8], [[[9, 0], [15, 0.5], [16, 1]], 1]]; // ein Bein zurückgesetzt
 
+const BOWING = [[[[-8, 0], [-7, 0.5], [-3, 0.99]], 1], [[[9, 0], [13, 0.5], [19, 1]], 1]]; // Hüfte hinter den Füßen
+
 // Ruhige Haltungen: nie ganz gerade. tilt = Rumpf, nod = Kopf (Grad), at = Versatz des Kopfes, cut = Schnitt des Hemds
 const STANCES = [
   { left: REST.close, right: flipArm(REST.round), legs: [[[[-9, 0], [-9, 0.5], [-10, 1]], -1], [[[8, 0], [15, 0.5], [25, 0.96]], 1]], tilt: -4, nod: 9, at: [3, 0], cut: 0 },
@@ -422,8 +437,8 @@ const POSES = {
   phone: { left: REST.sharp, right: arm([[14, -112], [33, -97], [50, -104], [44, -133]], 'ball', -112), tilt: -3, nod: 7, at: [2, 0], cut: 1 },
   walk:  { left: arm([[-13, -112], [-21, -96], [-33, -84]], 'fist', 135), right: arm([[14, -113], [27, -96], [43, -103]], 'fist', -30), tilt: 4, nod: 0, at: [2, 0], cut: 2, legs: [[[[-8, 0], [-14, 0.42], [-30, 0.76]], 1, 48], [[[9, 0], [16, 0.5], [20, 1]], 1]] },
   run:   { left: arm([[-13, -112], [-27, -100], [-40, -90]], 'fist', 140), right: arm([[13, -112], [28, -94], [44, -108]], 'fist', -44), tilt: 17, nod: -4, at: [3, 0], cut: 0, legs: [[[[-8, 0], [-20, 0.4], [-46, 0.42]], 1, 70], [[[9, 0], [27, 0.28], [34, 0.88]], 1, -14]] },
-  // Der Rumpf neigt sich, der Kopf senkt sich, der Arm hängt herab
-  bow:   { left: REST.close, right: arm([[14, -113], [27, -97], [34, -76]], 'ball', 76), tilt: 27, nod: 0, dip: 20, at: [5, 6], cut: 1, legs: TURNED, shift: -8 },
+  // Der Rücken krümmt sich nach vorn, der Kopf folgt ihm, der Arm hängt vor dem Bein
+  bow:   { left: null, right: arm([[24, -100], [32, -87], [33, -71], [30, -58]], 'loose', 104), bow: 52, tilt: 0, nod: 0, dip: 40, at: [0, 0], cut: 1, legs: BOWING, shift: -14 },
   // Hinter dem Tisch: nur Oberkörper
   write: { left: { ...flipArm(arm([[14, -117], [32, -108], [40, -87], [24, -68]], 'fist', 160)), front: true }, right: { ...arm([[13, -119], [30, -109], [37, -86], [24, -70]], 'fist', 165), front: true }, desk: 'paper', nod: 5, at: [1, 1], cut: 1 },
   read:  { left: { ...flipArm(arm([[13, -117], [30, -110], [38, -92], [31, -80]], 'fist', -100)), front: true }, right: { ...arm([[14, -119], [33, -109], [40, -91], [31, -79]], 'fist', -100), front: true }, desk: 'book', nod: -4, at: [-1, 1], cut: 1 },
@@ -574,9 +589,9 @@ function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip
   const flare = p.desk ? 1 : 1 + vary(51) * 0.12;
   const torso = cut.map(([x, y, c]) => [(x + Math.sign(x) * w * (y < -105 ? 0.4 : 1)) * (y > -80 ? flare : 1), y > -70 ? y + x * slant : y, c]);
   const neckline = [[9, -123, 1], [-9, -123, 1]];
-  const belt = f.build === 'skirt' && long ? stroke([[-13, -80], [0, -77], [13, -80]], 2.9) : '';
+  const belt = () => f.build === 'skirt' && long ? stroke([[-13, -80], [0, -77], [13, -80]], 2.9) : '';
   const tilt = (p.tilt || 0) + (pose === 'bow' || p.desk ? 0 : vary(52) * 3);
-  const neck = f.soft ? lines([[[-5, -130], [-5, -120]], [[5, -130], [5, -120]]], 2.7) : '';
+  const neck = () => f.soft ? lines([[[-5, -130], [-5, -120]], [[5, -130], [5, -120]]], 2.7) : '';
 
   // Die Schlaufe eines Arms hinter dem Rücken fällt jedes Mal anders aus
   const loops = Object.values(REST);
@@ -599,7 +614,8 @@ function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip
   // Im Profil schiebt sich der Kopf vor
   const ahead = view === 'side' && pose !== 'bow' ? 2.5 + vary(67) * 2 : vary(67) * 1.5;
   const wide = 1 + vary(55) * (view === 'side' ? 0.035 : 0.045);
-  const head = place(p.at[0] + ahead, p.at[1] - (f.soft ? 151.5 : 156), headMarkup(id, { face, view, talk, seed: pose, pen: weight }), nod + lean, headScale * wide, headScale / wide);
+  const [headX, headY] = bent([p.at[0] + ahead, p.at[1] - (f.soft ? 151.5 : 156)], p.bow);
+  const head = place(headX, headY, headMarkup(id, { face, view, talk, seed: pose, pen: weight }), nod + lean, headScale * wide, headScale / wide);
   drawing = own;
   // Hinter dem Tisch oder unter verschränkten Armen ist nur ein Teil des Umrisses zu sehen
   const half = torso.length >> 1;
@@ -607,7 +623,10 @@ function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip
   const outlineOf = () => (p.desk && !p.upright ? stroke(behindHands(torso.slice(0, half))) + stroke(behindHands(torso.slice(half))) : stroke(p.folded || p.upright ? torso.filter(q => q[1] > -98).map(([x, y, c]) => [x, Math.max(y, -82), c]) : torso));
   const table = p.desk ? DESKS[p.desk]() : '';
   const raised = markup => (p.upright ? place(0, -12, markup) : markup); // im Stehen liegt das Buch höher
-  const upper = behind + fill([...torso, ...neckline]) + outlineOf() + belt + neck + (view === 'side' && !f.soft ? place(4, 0, f.body(view, pose)) : f.body(view, pose)) + head
+  bow = p.bow || 0;
+  const trunk = fill([...torso, ...neckline]) + outlineOf() + belt() + neck() + (view === 'side' && !f.soft ? place(4, 0, f.body(view, pose)) : f.body(view, pose));
+  bow = 0;
+  const upper = behind + trunk + head
     + (p.desk === 'book' ? raised(table + item) + inFront : inFront.length && p.desk ? table + inFront : item + inFront) + folded;
 
   const legs = (p.desk && !p.upright ? [] : view === 'side' && !POSES[pose].legs ? (vary(74) > 0 ? TURNED : STEPPING) : p.legs).map(([points, dir, angle = 0], foot) => {
