@@ -123,9 +123,9 @@ const arcDown = (x, y) => stroke([[x - 5.5, y - 1.5], [x - 3.6, y + 1.3], [x, y 
 const FACES = {
   // bend: Schnurrbart hängt (+) oder schwingt nach oben (−)
   neutral:   { bend: 0.5, eyes: 'dot', mouth: [[-7, 14], [0, 15], [7, 14]], lips: [[22, 13], [18, 13]] },
-  happy:     { bend: -4, eyes: 'dot', mouth: [[-9, 10], [-5, 15], [1, 17], [7, 15], [10, 9]], lips: [[22, 12], [18, 11], [16, 8]] },
-  laugh:     { bend: -4, eyes: 'up', open: 'smile' },
-  proud:     { bend: -5, eyes: 'up', mouth: [[-9, 11], [-4, 15], [2, 16], [9, 11]], lips: [[22, 12], [18, 11], [16, 8]] },
+  happy:     { bend: -1.2, eyes: 'dot', mouth: [[-9, 10], [-5, 15], [1, 17], [7, 15], [10, 9]], lips: [[22, 12], [18, 11], [16, 8]] },
+  laugh:     { bend: -1.8, eyes: 'up', open: 'smile' },
+  proud:     { bend: -1.8, eyes: 'up', mouth: [[-9, 11], [-4, 15], [2, 16], [9, 11]], lips: [[22, 12], [18, 11], [16, 8]] },
   surprised: { bend: 2, eyes: 'dot', brow: [-12, -13], open: 'round' },
   sad:       { bend: 6, eyes: 'dot', brow: [-9, -14], mouth: [[-7, 18], [-1, 13], [7, 17]], lips: [[22, 12], [18, 13], [16, 17]] },
   angry:     { bend: 4, eyes: 'dot', brow: [-15, -9], mouth: [[-8, 17], [0, 13], [8, 17]], lips: [[22, 12], [18, 13], [16, 17]] },
