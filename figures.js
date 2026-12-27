@@ -105,14 +105,14 @@ const HEADS = {
   egg:   [[2, -31], [-13, -28], [-23, -15], [-24, 1], [-19, 16], [-9, 28], [1, 31], [11, 27], [20, 14], [24, -2], [22, -17], [13, -28], [3, -31.5]],
   // Offener Mund: Keil, der schräg nach oben zeigt
   talk:  [[36, -9, 1], [21, 2], [7, 12, 1], [15, 15], [24, 19], [22, 26], [12, 32], [-3, 34], [-19, 28], [-30, 14], [-32, -3], [-27, -19], [-13, -31], [4, -33], [20, -26], [31, -15]],
-  // Schmales Gesicht zur Seite gedreht: glattes Oval mit kleiner Nase
-  turned: [[4, -31], [-10, -29], [-21, -17], [-24, 0], [-19, 17], [-7, 28], [5, 31], [16, 27], [24, 16], [26, 7], [31, 4], [30, 0], [26, -4], [25, -16], [16, -27]],
+  // Schmales Gesicht zur Seite gedreht: schlichtes Oval, die Drehung zeigen Haar und Gesicht
+  turned: [[4, -31], [-10, -29], [-21, -17], [-24, 0], [-19, 17], [-7, 28], [5, 31], [16, 27], [24, 15], [27, 0], [25, -16], [16, -27]],
   // Mund zu: Die Stirn läuft in eine stumpfe Nase, darunter schneidet eine einzige Kerbe den Mund ein. nose: Nasenspitze, cut: Ende der Kerbe
-  side: ([x, y], cut) => [[x - 1, y - 5], [x, y], [x - 4, y + 4], [28, y + 7], [...cut, 1], [25, 15], [27, 20], [23, 28], [9, 33], [-6, 33], [-20, 27], [-31, 13], [-32, -4], [-26, -20], [-12, -31], [4, -33], [20, -27], [31, -16]],
+  side: ([x, y], cut) => [[x - 1, y - 5], [x, y], [x - 4, y + 4], [28, y + 7], [...cut, 1], [25, 14], [26, 20], [19, 28], [6, 33], [-6, 33], [-20, 27], [-31, 13], [-32, -4], [-26, -20], [-12, -31], [4, -33], [20, -27], [31, -16]],
   // Mit Schnurrbart: Die Borsten verdecken die Kerbe …
   shaded: ([x, y]) => [[x - 1, y - 5], [x, y], [x - 4, y + 4], [30, y + 8], [29, 18], [24, 27], [11, 33], [-5, 33], [-20, 27], [-31, 13], [-32, -4], [-26, -20], [-12, -31], [4, -33], [20, -27], [31, -16]],
   // … oder der Mund klappt darunter auf
-  bearded: ([x, y]) => [[x - 1, y - 5], [x, y], [x - 4, y + 4], [30, y + 7], [28, 15, 1], [11, 17, 1], [22, 20], [26, 24], [20, 31], [6, 35], [-10, 33], [-24, 24], [-32, 8], [-31, -9], [-22, -25], [-6, -33], [10, -32], [22, -24], [31, -15]],
+  bearded: ([x, y]) => [[x - 1, y - 5], [x, y], [x - 4, y + 4], [30, y + 7], [28, 15, 1], [11, 17, 1], [21, 23], [25, 28], [18, 34], [5, 36], [-10, 33], [-24, 24], [-32, 8], [-31, -9], [-22, -25], [-6, -33], [10, -32], [22, -24], [31, -15]],
 };
 
 const eye = (x, y, tilt = 0) => place(x, y, `<path d="${poly(sample(oval(0, 0, 3.1, 4), true).flat())}Z" fill="${INK}"/>`, tilt);
@@ -139,15 +139,15 @@ function faceMarkup(mood, view, talk, { soft, moustache, glasses, nose }) {
   const open = talk ? f.open || 'talk' : f.open;
   const arc = { up: arcUp, down: arcDown }[f.eyes];
   // Hinter der Brille sind die Lidbögen schmaler
-  const draw = !arc ? eye : glasses ? (x, y) => place(x, y, arc(0, 0), 0, 0.75, 0.75) : arc;
+  const draw = !arc ? eye : glasses ? (x, y) => place(x, y, arc(0, 0), 0, view === 'side' ? 0.55 : 0.75, 0.7) : arc;
   const raise = glasses ? 4 : 0;
   if (view === 'side' && !soft) {
     const tilted = Boolean(open);
     const lift = glasses ? 6 : 0;
     const outline = !tilted ? HEADS[moustache ? 'shaded' : 'side'](nose, f.lips[0]) : moustache ? HEADS.bearded(nose) : HEADS.talk;
-    const at = tilted ? (glasses ? [[18, -12], [4, -6]] : moustache ? [[21, -10], [7, -7]] : [[22, -14], [8, -7]]) : glasses ? [[21, -5], [8, -5]] : [[24, -11], [10, -7]];
+    const at = tilted ? (glasses ? [[17, -10], [4, -5]] : moustache ? [[22, -11], [6, -7]] : [[22, -14], [7, -7]]) : glasses ? [[21, -5], [8, -5]] : [[24, -11], [10, -7]];
     let out = fill(outline) + stroke(outline, PEN, true) + at.map(([x, y]) => draw(x, y, 28)).join('');
-    if (f.brow) out += at.map(([x, y], i) => stroke(i ? [[x - 5, y + f.brow[0] + 5 - lift], [x + 4, y + f.brow[1] + 3 - lift]] : [[x - 6, y + f.brow[1] + 4 - lift], [x, y + (f.brow[0] + f.brow[1]) / 2 + 5 - lift]], 2.6)).join('');
+    if (f.brow) out += at.map(([x, y], i) => stroke(i ? [[x - 5, y + f.brow[0] + 5 - lift], [x + 4, y + f.brow[1] + 3 - lift]] : [[x - 7, y + f.brow[1] + 4 - lift], [x - 1.5, y + (f.brow[0] + f.brow[1]) / 2 + 5 - lift]], 2.6)).join('');
     if (!tilted && !moustache) out += stroke(f.lips, 2.8);
     return out;
   }
@@ -159,7 +159,8 @@ function faceMarkup(mood, view, talk, { soft, moustache, glasses, nose }) {
   // Gedreht rückt das ganze Gesicht nach rechts
   const finish = features => skull + (turned ? place(10, 0, features, 0, 0.78, 1) : features);
   let out = draw(-gap, low - 4, 10) + draw(gap, low - 5, 10);
-  if (f.brow) out += stroke([[-gap - 6, f.brow[0] - 1 + low - raise], [-gap + 5, f.brow[1] - 1 + low - raise]], 2.6) + stroke([[gap + 6, f.brow[0] - 2 + low - raise], [gap - 5, f.brow[1] - 1 + low - raise]], 2.6);
+  const reach = soft ? 3.5 : 6;
+  if (f.brow) out += stroke([[-gap - reach, f.brow[0] - 1 + low - raise], [-gap + 5, f.brow[1] - 1 + low - raise]], 2.6) + stroke([[gap + reach, f.brow[0] - 2 + low - raise], [gap - 5, f.brow[1] - 1 + low - raise]], 2.6);
   if (open === 'round') return finish(out + shape(oval(0, moustache ? 23 : 15, moustache ? 4 : 5, moustache ? 4 : 6), 2.7));
   if (open) {
     const smile = moustache ? [[-10, 15, 1], [0, 16], [11, 15, 1], [8, 23], [1, 26], [-6, 23]] : [[-10, 8, 1], [0, 10], [11, 8, 1], [8, 17], [1, 21], [-7, 17]];
@@ -209,7 +210,7 @@ function brush(fromX, toX, top, base) {
 
 const FIGURES = {
   biji: {
-    name: 'ビジーさん', latin: 'Biji', nose: [37, 0], stance: 0, build: 'man', watch: true,
+    name: 'ビジーさん', latin: 'Biji', nose: [37, 0], stance: 0, build: 'man', wide: 4, watch: true,
     hair: {
       front: () => ['', ticks([[[-13, -32], [-17, -39]], [[-5, -34], [-7, -42]], [[4, -34], [4, -42], [10, -45], [14, -40]]])],
       side:  () => ['', ticks([[[-13, -32], [-18, -39]], [[-20, -27], [-27, -33]], [[-26, -20], [-34, -24]], [[8, -33], [9, -41], [15, -43], [18, -38]]])],
@@ -229,22 +230,22 @@ const FIGURES = {
     body: view => (view === 'back' ? stroke([[-8, -117], [0, -114], [8, -117]], 2.7) : lines([[[-9, -118], [-10, -110], [-1, -109], [0, -116]], [[0, -116], [2, -109], [11, -110], [9, -118]]], 2.7)),
   },
   geenen: {
-    name: 'ゲーネンさん', latin: 'Geenen', nose: [37, 1], stance: 2, build: 'man', wide: 3, moustache: true,
+    name: 'ゲーネンさん', latin: 'Geenen', nose: [37, 1], stance: 2, build: 'man', wide: 5, moustache: true,
     hair: {
       front: (open, mood) => ['', sideburns(-1) + sideburns(1) + brush(-16, 17, t => 8 - 3 * Math.abs(t - 0.5), t => 14 - mood.bend * 0.4 + mood.bend * 4 * (t - 0.5) ** 2 + (mood.wave || 0) * Math.sin(t * 12.6))],
       side:  (open, mood) => ['', ticks([[[-31, -10], [-37, -13]], [[-32, -2], [-40, -2]], [[-31, 7], [-36, 10]]]) + brush(12, 29, () => 7, t => 15 - t + mood.bend * 1.1 * (0.5 - t))],
-      back:  () => ['', sideburns(-1) + sideburns(1) + ticks([-24, -17, -10, -3, 4, 11, 18, 25].map((x, i) => [[x, 8 + (i % 2) * 2], [x * 0.9, 16 + (i % 2) * 2]]))],
+      back:  () => ['', sideburns(-1) + sideburns(1) + ticks([[[-13, 19], [-14, 24]], [[-3, 22], [-3, 28]], [[5, 21], [6, 27]], [[14, 18], [16, 23]]])],
     },
     // Sakko mit Revers
     body: view => (view === 'back' ? '' : tie() + lines([[[-9, -117], [-13, -103], [-4, -85]], [[9, -117], [14, -102], [4, -83], [4, -66]]], 2.9)),
   },
   maehner: {
-    name: 'メーナーさん', latin: 'Mähner', nose: [39, 1], stance: 3, build: 'man', tall: true,
+    name: 'メーナーさん', latin: 'Mähner', nose: [39, 1], stance: 3, build: 'man', wide: 5, tall: true,
     hair: {
       front: () => ['', shape([...curls(36, 37, 170, 370, 8, 10, 0, -3), [31, 3], [28, -12, 1], [23, -20], [15, -22, 1], [8, -27], [0, -25, 1], [-8, -28], [-15, -23, 1], [-23, -19], [-28, -10, 1], [-31, 4]])
         + ticks([[[-17, -37], [-14, -33], [-16, -29]], [[9, -39], [7, -32]], [[27, -26], [23, -24]]])],
       side:  () => ['', shape([...curls(34, 36, 140, 312, 7, 10, -3, -2), [18, -27], [9, -25], [2, -20], [-2, -12], [-8, -6], [-9, 3], [-14, 9], [-15, 17], [-20, 22]]) + ticks([[[-9, -34], [-6, -28], [-10, -24]], [[-29, -17], [-22, -13]], [[-26, 5], [-20, 2]]])],
-      back:  () => ['', shape(curls(35, 36, 60, 420, 12, 10)) + ticks([[[-19, -24], [-13, -27], [-10, -22]], [[9, -25], [15, -26], [18, -20]], [[-22, 3], [-17, 0], [-13, 5]], [[6, -4], [11, -6], [15, -1]], [[-4, 19], [1, 16], [6, 20]]])],
+      back:  () => ['', shape(curls(35, 36, 60, 420, 12, 10)) + ticks([[[-9, -29], [-3, -27], [-4, -21]], [[21, -17], [17, -13], [19, -8]], [[-24, -8], [-19, -5], [-20, 1]], [[3, 1], [8, 4], [6, 10]], [[-13, 18], [-8, 21], [-9, 26]]])],
     },
     // Pullover mit V-Ausschnitt
     body: view => (view === 'back' ? '' : stroke([[-8, -117], [1, -98, 1], [9, -118]], 3)),
@@ -263,10 +264,10 @@ const FIGURES = {
     body: view => (view === 'back' ? [[-7, -118], [-2, -115], [3, -115], [8, -118]] : [[-9, -117], [-6, -111], [0, -108], [6, -111], [9, -117]]).map(([x, y]) => shape(oval(x, y, 2.6), 1.9)).join(''),
   },
   nakayama: {
-    name: '中山さん', latin: 'Nakayama', nose: [36, 1], stance: 1, build: 'man', wide: 6, glasses: true,
+    name: '中山さん', latin: 'Nakayama', nose: [36, 1], stance: 1, build: 'man', wide: 7, glasses: true,
     hair: {
       front: () => ['', black([[-31, 1, 1], [-35, -13], [-27, -31], [-8, -39], [13, -37], [30, -24], [32, -1, 1], [28, -14], [23, -24], [6, -26], [-11, -30, 1], [-19, -23], [-28, -12]]) + flecks([[-6, -33, 60], [4, -32, 70], [13, -31, 62], [21, -27, 58]]) + specs([-11, 11], -4)],
-      side:  (open) => ['', black([[24, -25, 1], [10, -36], [-10, -38], [-28, -26], [-35, -6], [-31, 15, 1], [-23, 13], [-16, 3, 1], [-15, -10], [-8, -23], [8, -27]]) + flecks([[7, -30, 20], [-3, -31, 30], [-13, -28, 45], [-22, -20, 60]]) + (open ? specs([4, 18], -6, -6) : specs([8, 21], -5)) + stroke(open ? [[-2, -5], [-14, -2]] : [[0, -5], [-13, -3]], 2.4)],
+      side:  (open) => ['', black([[24, -25, 1], [10, -36], [-10, -38], [-28, -26], [-35, -6], [-31, 15, 1], [-23, 13], [-16, 3, 1], [-15, -10], [-8, -23], [8, -27]]) + flecks([[7, -30, 20], [-3, -31, 30], [-13, -28, 45], [-22, -20, 60]]) + (open ? specs([4, 17], -5, -5) : specs([8, 21], -5)) + stroke(open ? [[-2, -5], [-14, -2]] : [[0, -5], [-13, -3]], 2.4)],
       back:  () => ['', black([[0, -39], [-18, -36], [-31, -23], [-35, -5], [-31, 13], [-19, 19], [0, 17], [19, 19], [31, 13], [35, -5], [31, -23], [18, -36]]) + flecks([[-12, -28, 100], [0, -29, 90], [12, -27, 80], [-20, -14, 105], [18, -13, 75]])],
     },
     // Strickjacke mit Knöpfen
@@ -341,7 +342,7 @@ const CUTS = {
     [[-13, -107], [-17, -86], [-20, -62], [-15, -55], [3, -55], [17, -57], [20, -63], [18, -88], [13, -113]],
     [[-15, -108], [-20, -84], [-24, -62], [-20, -58], [0, -56], [16, -52], [22, -56], [20, -76], [14, -110]],
     // gebeugt
-    [[-9, -117], [-23, -105], [-30, -86], [-27, -64], [-17, -55], [4, -54], [18, -58], [17, -74], [11, -92], [12, -107]],
+    [[-11, -115], [-19, -102], [-23, -82], [-23, -63], [-17, -56], [2, -55], [18, -57], [20, -64], [17, -88], [13, -112]],
   ],
   dress: [
     [[-11, -112], [-14, -90], [-18, -56], [-14, -49], [4, -47], [21, -50], [28, -56], [22, -74], [12, -98], [10, -112]],
@@ -362,14 +363,14 @@ const POSES = {
   shrug: { left: { ...flipArm(SHRUG), line: [[-12, -112], [-20, -101], [-27, -99, 1], [-47, -108]] }, right: SHRUG, tilt: -2, nod: -7, at: [-3, 1], cut: 0 },
   hold:  { left: REST.round, right: HOLD, tilt: -2, nod: -4, at: [-2, 0], cut: 2 },
   carry: { left: REST.close, right: HANG, tilt: 2, nod: 5, at: [1, 0], cut: 1 },
-  think: { left: { ...arm([[-15, -114], [-17, -98], [-12, -81, 1], [1, -100], [11, -118]], 'fist', -62), front: true, halo: true }, right: flipArm(REST.sharp), tilt: 2, nod: 8, at: [2, 0], cut: 1 },
+  think: { left: { ...arm([[-15, -115], [-26, -105], [-30, -91], [-25, -79, 1], [-10, -92], [5, -106]], 'fist', -58), front: true, halo: true }, right: flipArm(REST.close), veil: [[-17, -119], [17, -119], [17, -106], [5, -103], [-10, -90], [-24, -82]], tilt: 2, nod: 8, at: [2, -2], cut: 1 },
   cross: { left: null, right: null, folded: true, tilt: -2, nod: -5, at: [-1, 0], cut: 2 },
   point: { left: REST.low, right: arm([[13, -108], [26, -103], [46, -112]], 'point', -18), tilt: 2, nod: 0, at: [2, 0], cut: 2 },
   phone: { left: REST.sharp, right: arm([[14, -112], [38, -94], [47, -104], [40, -136]], 'fist', -104), tilt: -3, nod: 7, at: [2, 0], cut: 1 },
   walk:  { left: arm([[-13, -112], [-24, -97], [-35, -88]], 'fist', 140), right: arm([[13, -112], [24, -95], [37, -97]], 'fist', -20), tilt: 4, nod: 0, at: [2, 0], cut: 2, legs: [[[[-8, 0], [-14, 0.42], [-30, 0.76]], 1, 48], [[[9, 0], [16, 0.5], [20, 1]], 1]] },
   run:   { left: arm([[-13, -112], [-27, -100], [-40, -90]], 'fist', 140), right: arm([[13, -112], [28, -94], [44, -108]], 'fist', -44), tilt: 17, nod: -4, at: [3, 0], cut: 0, legs: [[[[-8, 0], [-20, 0.4], [-46, 0.42]], 1, 70], [[[9, 0], [27, 0.28], [34, 0.88]], 1, -14]] },
-  // Der Rücken wölbt sich, die Arme hängen nach vorn
-  bow:   { left: null, right: { ...arm([[11, -110], [22, -96], [35, -78]], 'fist', 54), front: true }, tilt: 38, nod: 0, dip: 16, at: [5, 6], cut: 3, shift: -30 },
+  // Aus der Hüfte, der Arm liegt am Körper an
+  bow:   { left: null, right: { ...arm([[-3, -108], [-7, -90], [0, -68]], 'fist', 80), front: true, halo: true }, tilt: 48, nod: 0, dip: 6, at: [1, 3], cut: 3, shift: -36 },
   // Hinter dem Tisch: nur Oberkörper
   write: { left: { ...flipArm(arm([[14, -117], [32, -108], [40, -87], [24, -68]], 'fist', 160)), front: true }, right: { ...arm([[13, -119], [30, -109], [37, -86], [24, -70]], 'fist', 165), front: true }, desk: 'paper', nod: 5, at: [1, 1], cut: 1 },
   read:  { left: { ...flipArm(arm([[13, -117], [30, -110], [38, -92], [31, -80]], 'fist', -100)), front: true }, right: { ...arm([[14, -119], [33, -109], [40, -91], [31, -79]], 'fist', -100), front: true }, desk: 'book', nod: -4, at: [-1, 1], cut: 1 },
@@ -389,7 +390,7 @@ const HELD = {
 };
 
 const DESKS = {
-  paper: () => shape([[-18, -62, 1], [19, -62, 1], [25, -46, 1], [-24, -46, 1]], 2.7) + lines([[[-10, -56], [9, -56]], [[-12, -51], [13, -51]]], 2) + stroke([[18, -61], [27, -84]], 3) + lines([[[-84, -60], [-34, -59]], [[36, -59], [84, -60]]]),
+  paper: () => shape([[-18, -62, 1], [19, -62, 1], [25, -46, 1], [-24, -46, 1]], 2.7) + lines([[[-10, -56], [9, -56]], [[-12, -51], [13, -51]]], 2) + stroke([[5, -57], [17, -87]], 2.8) + lines([[[-84, -60], [-34, -59]], [[36, -59], [84, -60]]]),
   book: () => shape([[0, -90, 1], [-15, -97], [-37, -93, 1], [-35, -58, 1], [-15, -62], [0, -55, 1], [15, -62], [35, -58, 1], [37, -93, 1], [15, -97]], 3) + stroke([[0, -90], [0, -56]], 2.8) + stroke([[-28, -84], [-10, -86]], 2) + stroke([[10, -86], [28, -84]], 2),
 };
 
@@ -432,8 +433,8 @@ function drawArm(a, watch) {
   const [px, py] = a.line[a.line.length - 2];
   const wrist = watch && a.hand
     ? place(x, y, `<rect x="-9" y="-4.5" width="6.5" height="9" rx="2" fill="${PAPER}" stroke="${INK}" stroke-width="2.4"/>`, Math.atan2(y - py, x - px) * 180 / Math.PI) : '';
-  const halo = a.halo ? `<path d="${poly(sample(a.line).flat())}" fill="none" stroke="${PAPER}" stroke-width="8"/>` : '';
-  return halo + stroke(a.line) + wrist + (a.hand ? place(x, y, HANDS[a.hand]((drawing + (a.mirrored ? 1 : 0) + Math.round(Math.abs(x))) % 4), a.mirrored ? -a.angle : a.angle, a.mirrored ? -1 : 1) : '');
+  const halo = a.halo ? `<path d="${poly(sample(a.line).flat())}" fill="none" stroke="${PAPER}" stroke-width="12"/>` : '';
+  return halo + stroke(a.line) + wrist + (a.hand ? place(x, y, HANDS[a.hand]((drawing + (a.mirrored ? 1 : 0) + Math.round(Math.abs(x))) % 4), a.mirrored ? -a.angle : a.angle, a.mirrored ? -1.15 : 1.15, 1.15) : '');
 }
 
 function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip = false, talk = false, hold, marks = [] } = {}) {
@@ -476,7 +477,7 @@ function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip
   const above = q => q[1] < -60;
   const outlineOf = () => (p.desk ? stroke(torso.slice(0, half).filter(above)) + stroke(torso.slice(half).filter(above)) : stroke(p.folded ? torso.filter(q => q[1] > -98).map(([x, y, c]) => [x, Math.max(y, -82), c]) : torso));
   const table = p.desk ? DESKS[p.desk]() : '';
-  const upper = behind + fill([...torso, ...neckline]) + outlineOf() + belt + neck + (view === 'side' && !f.soft ? place(4, 0, f.body(view, pose)) : f.body(view, pose)) + head
+  const upper = behind + fill([...torso, ...neckline]) + outlineOf() + belt + neck + (view === 'side' && !f.soft ? place(pose === 'bow' ? 8 : 4, 0, f.body(view, pose)) : f.body(view, pose)) + (p.veil ? fill(sharp(p.veil.map(([x, y]) => [x + Math.sign(x) * w, y === -119 ? (f.soft ? -122 : -127) : y]))) : '') + head
     + (p.desk === 'book' ? table + item + inFront : inFront.length && p.desk ? table + inFront : item + inFront) + folded;
 
   const legs = (p.desk ? [] : view === 'side' && p.legs === STANCES[f.stance].legs ? TURNED : p.legs).map(([points, dir, angle = 0]) => {
