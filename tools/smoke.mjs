@@ -99,6 +99,19 @@ try {
     await page.click('#modal-start-btn');
     await page.waitForSelector('#screen-session.active');
   }));
+  queue.push(() => check('Rundenende', async ({ page, report }) => {
+    await openHome(page);
+    const names = new Set();
+    for (let i = 0; i < 60 && names.size < 6; i++) {
+      names.add(await page.evaluate(n => {
+        state.stats = { nochmal: n % 2, richtig: 10 };
+        renderDone();
+        return document.querySelector('#done-figure figcaption').textContent;
+      }, i));
+      if (!await page.locator('#done-figure svg path').count()) report('Figur fehlt');
+    }
+    if (names.size < 6) report(`nur ${names.size} Figuren gesehen`);
+  }));
   const worker = async () => { while (queue.length) await queue.shift()(); };
   await Promise.all(Array.from({ length: 3 }, worker));
   console.log(`${decks.length} Decks, ${rounds} Runden, Offline-Start`);

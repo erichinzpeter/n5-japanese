@@ -1,4 +1,4 @@
-const CACHE = 'n5-v115';
+const CACHE = 'n5-v116';
 const ASSETS = [
   './',
   './index.html',
@@ -16,6 +16,7 @@ const ASSETS = [
   './data/verbsentences.js',
   './pos.js',
   './srs.js',
+  './figures.js',
   './fonts/noto-sans-jp.woff2',
   './fonts/outfit.woff2',
   './fonts/shippori-mincho-b1.woff2',

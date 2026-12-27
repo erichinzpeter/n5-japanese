@@ -4,6 +4,15 @@
 
 ---
 
+## [3.36.0] — 2026-12-27
+
+### Neu
+
+- **Sechs Figuren in der App.** Biji, Mariko, Geenen, Mähner, Braun und Nakayama begleiten das Rundenende, mit ihrem Namen in Kana oder Kanji: Jubel bei fehlerfreier Runde, sonst ein Winken, und eine Tasse, wenn nichts fällig ist. Biji begrüßt beim ersten Start.
+- **Rundenende auf kleinen Bildschirmen und im Querformat** passt ohne Scrollen auf den Bildschirm.
+
+---
+
 ## [3.35.0] — 2026-12-26
 
 ### Neu

@@ -397,7 +397,10 @@ function renderHome() {
   showScreen('home');
 
   const onboardPanel = document.getElementById('onboard-panel');
-  if (onboardPanel) onboardPanel.classList.toggle('hidden', !!localStorage.getItem(ONBOARD_KEY));
+  if (onboardPanel) {
+    onboardPanel.classList.toggle('hidden', !!localStorage.getItem(ONBOARD_KEY));
+    document.getElementById('onboard-figure').innerHTML = headSvg('biji', { face: 'happy' });
+  }
 
   renderKotd();
 }
@@ -1332,6 +1335,15 @@ function rateCard(rating) {
 }
 
 // ===== DONE SCREEN =====
+// Eine der Figuren begleitet das Rundenende, nie zweimal hintereinander dieselbe.
+let lastDoneFigure = '';
+function renderDoneFigure(options) {
+  const ids = Object.keys(FIGURES).filter(id => id !== lastDoneFigure);
+  lastDoneFigure = ids[Math.floor(Math.random() * ids.length)];
+  document.getElementById('done-figure').innerHTML =
+    `<div class="figure-tile">${figureSvg(lastDoneFigure, options)}</div><figcaption lang="ja">${FIGURES[lastDoneFigure].name}</figcaption>`;
+}
+
 // Reuses the #screen-done markup to show "nothing due today".
 function renderCaughtUp(deck) {
   state.caughtUp = true;
@@ -1341,6 +1353,7 @@ function renderCaughtUp(deck) {
   const title = document.querySelector('#screen-done .done-title');
   if (title) title.textContent = 'Für heute durch';
   document.getElementById('done-again-btn').textContent = 'Trotzdem üben';
+  renderDoneFigure({ pose: 'hold', hold: 'cup', face: 'proud' });
   showScreen('done');
 }
 
@@ -1350,6 +1363,7 @@ function renderDone() {
   if (doneTitle) doneTitle.textContent = 'Session abgeschlossen';
   document.getElementById('done-again-btn').textContent = 'Nochmal';
   const s = state.stats;
+  renderDoneFigure(s.nochmal ? { pose: 'wave', face: 'happy' } : { pose: 'cheer', face: 'laugh', marks: ['joy'] });
 
   const statsEl = document.getElementById('done-stats');
   statsEl.innerHTML = `

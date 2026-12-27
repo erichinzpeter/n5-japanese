@@ -194,17 +194,22 @@ body {
 }
 .onboard-panel.hidden { display: none; }
 
-.onboard-kanji {
-  position: absolute;
-  top: -18px;
-  right: -6px;
-  font-family: var(--font-display);
-  font-size: 120px;
-  line-height: 1;
-  color: var(--accent);
-  opacity: 0.08;
-  pointer-events: none;
+.onboard-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
 }
+.onboard-head .figure-tile { width: 64px; height: 64px; padding: 6px; flex: none; }
+.onboard-head .onboard-title { margin-bottom: 0; }
+
+/* Die Figuren sind mit schwarzem Filzstift gezeichnet und stehen deshalb auf Papier. */
+.figure-tile {
+  border-radius: var(--radius);
+  background: oklch(0.97 0.006 85);
+  --paper: oklch(0.97 0.006 85);
+}
+.figure-tile .figure { display: block; width: 100%; height: 100%; }
 
 .onboard-close {
   position: absolute;
@@ -1340,13 +1345,17 @@ body {
   animation: fadeDown 0.5s ease both;
 }
 
-.done-kanji {
+.done-figure { margin-bottom: 20px; }
+.done-figure .figure-tile {
+  width: 176px;
+  height: 204px;
+  margin: 0 auto 8px;
+  padding: 32px 14px 12px;   /* oben Platz für die Jubelstriche der größten Figur */
+}
+.done-figure figcaption {
   font-family: var(--font-display);
-  font-size: 72px;
-  font-weight: 800;
-  color: var(--accent);
-  line-height: 1;
-  margin-bottom: 16px;
+  font-size: 15px;
+  color: var(--text-muted);
 }
 
 .done-title {
@@ -2656,6 +2665,11 @@ body {
   .fuji-birds { width: calc(100% / 0.6); transform: scale(0.6); transform-origin: 0 0; }
   .kotd-card { margin-bottom: 12px; }
 
+  .done-wrap { padding: 24px 32px; }
+  .done-figure { margin-bottom: 14px; }
+  .done-figure .figure-tile { width: 140px; height: 160px; padding: 28px 12px 10px; }
+  .done-title { margin-bottom: 20px; }
+
   .card-front, .card-back { padding: 20px 18px; }
   .card-back::after { bottom: -20px; }
   .mc-choices { grid-template-columns: 1fr 1fr; }
@@ -2703,6 +2717,11 @@ body {
   .card-wrap { min-height: 0; }
   .card, .drill-panel { min-height: 0; }
   .card-bottom { align-self: center; }
+
+  .done-wrap { max-width: 640px; padding: 12px 32px; display: grid; grid-template-columns: auto 1fr; column-gap: 40px; align-items: center; }
+  .done-figure { grid-row: 1 / span 4; margin-bottom: 0; }
+  .done-title { margin-bottom: 12px; }
+  .done-remaining { margin-bottom: 12px; }
   .rating-wrap, .card-controls, .mc-choices, .drill-controls { padding-bottom: 12px; }
   .keyboard-hint { display: none; }
 }
