@@ -2,7 +2,7 @@
 // figureSvg('mariko', { pose: 'wave', face: 'happy' })            → einzelne Figur
 // sceneSvg({ place: 'office', actors: [{ id, x, pose, … }], … })  → Bildfeld einer Geschichte
 //
-// Figur: Füße bei (0, 0), Höhe rund 240, Blick nach rechts. Optionen:
+// Figur: Füße bei (0, 0), Höhe rund 185, Blick nach rechts. Optionen:
 //   pose, face, side (Profil), flip (Blick nach links), talk (offener Mund), hold (Gegenstand in der Hand)
 
 const INK = 'var(--ink, #1d1b19)';
@@ -13,12 +13,21 @@ const PAPER = 'var(--paper, #fdfbf5)';
 // Leichtes, aber reproduzierbares Zittern: gleiche Stelle → gleicher Strich
 function wobble(x, y, k) {
   const s = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453;
-  return (s - Math.floor(s) - 0.5) * 1.8;
+  return (s - Math.floor(s) - 0.5) * 1.5;
+}
+
+// Lange Geraden bekommen Zwischenpunkte, damit sie nicht wie mit dem Lineal gezogen wirken
+function loosen(points, closed) {
+  return points.flatMap((a, i) => {
+    const b = points[i + 1] || (closed ? points[0] : null);
+    if (!b || !((a[2] && b[2]) || points.length === 2) || Math.hypot(b[0] - a[0], b[1] - a[1]) < 26) return [a];
+    return [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]];
+  });
 }
 
 // Weiche Kurve durch alle Punkte; [x, y, 1] ist eine Ecke
-function curve(points, closed = false) {
-  const p = points.map(([x, y, corner]) => ({ x: x + wobble(x, y, 1), y: y + wobble(x, y, 2), corner }));
+function curve(points, closed = false, seed = 1) {
+  const p = loosen(points, closed).map(([x, y, corner]) => ({ x: x + wobble(x, y, seed), y: y + wobble(x, y, seed + 1), corner }));
   const n = p.length;
   const tangent = i => {
     const a = p[closed ? (i - 1 + n) % n : i - 1];
@@ -36,49 +45,55 @@ function curve(points, closed = false) {
   return closed ? d + 'Z' : d;
 }
 
+// Zwei dünne, leicht versetzte Linien übereinander wirken wie ein Federstrich mit wechselnder Stärke
 const path = (d, fill, width) => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const stroke = (points, width = 3) => path(curve(points), 'none', width);
-const area = (points, fill = PAPER, width = 3) => path(curve(points, true), fill, width);
+const pen = (points, closed, fill, width) => path(curve(points, closed), fill, width * 0.8) + path(curve(points, closed, 5), 'none', width * 0.6);
+const stroke = (points, width = 2.6) => pen(points, false, 'none', width);
+const area = (points, fill = PAPER, width = 2.6) => pen(points, true, fill, width);
 const corners = points => points.map(([x, y]) => [x, y, 1]);
-const box = (x, y, w, h, fill = PAPER, width = 3) => area(corners([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]), fill, width);
+const box = (x, y, w, h, fill = PAPER, width = 2.6) => area(corners([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]), fill, width);
 // Kleine Kreise bleiben sauber, sonst sehen Hände und Brillen verbeult aus
-const ring = (x, y, rx, ry = rx, fill = PAPER, width = 3) => rx < 10
+const ring = (x, y, rx, ry = rx, fill = PAPER, width = 2.6) => rx < 10
   ? `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${fill}" stroke="${INK}" stroke-width="${width}"/>`
   : area(Array.from({ length: 10 }, (_, i) => [x + rx * Math.cos(i * Math.PI / 5), y + ry * Math.sin(i * Math.PI / 5)]), fill, width);
-const dot = (x, y, r = 2.8) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}"/>`;
+const dot = (x, y, r = 2.4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${INK}"/>`;
 const label = (x, y, text, size) => `<text x="${x}" y="${y}" text-anchor="middle" font-size="${size}" fill="${INK}">${text}</text>`;
 const move = (x, y, markup, extra = '') => `<g transform="translate(${x} ${y})${extra}">${markup}</g>`;
 
 // ===== Posen =====
-// Arme [Ellbogen, Hand], Beine [Knie, Fuß]; lean = Oberkörper kippt um die Hüfte (Grad), drop = Figur sitzt tiefer
+// Arme [Ellbogen, Hand] oder [Ellbogen, Ende, 'back'] (Hand hinter dem Rücken), Beine [Knie, Fuß];
+// lean = Oberkörper kippt um die Hüfte (Grad), drop = Figur sitzt tiefer
 
-const HIP = -88;
-const DOWN_L = [[-39, -130], [-31, -98]];
-const DOWN_R = [[39, -130], [31, -98]];
-const LEGS = { legL: [[-13, -45], [-15, -3]], legR: [[13, -45], [15, -3]] };
+const HIP = -60;
+const HEAD_Y = -150;
+const DOWN_L = [[-34, -88], [-20, -70], 'back'];
+const DOWN_R = [[34, -88], [20, -70], 'back'];
+const LEGS = { legL: [[-11, -30], [-13, -3]], legR: [[11, -30], [13, -3]] };
 
 const POSES = {
   stand: { armL: DOWN_L, armR: DOWN_R, ...LEGS },
-  wave:  { armL: DOWN_L, armR: [[46, -142], [54, -186]], ...LEGS },
-  hold:  { armL: DOWN_L, armR: [[40, -122], [54, -146]], ...LEGS },
-  point: { armL: DOWN_L, armR: [[46, -146], [74, -158]], ...LEGS },
-  shrug: { armL: [[-42, -128], [-60, -150]], armR: [[42, -128], [60, -150]], ...LEGS },
-  cheer: { armL: [[-54, -168], [-68, -214]], armR: [[54, -168], [68, -214]], legL: [[-18, -45], [-24, -3]], legR: [[18, -45], [24, -3]] },
-  think: { armL: [[-36, -126], [4, -122]], armR: [[42, -130], [20, -164]], ...LEGS },
-  walk:  { armL: [[-40, -134], [-42, -104]], armR: [[38, -130], [48, -112]], legL: [[-18, -46], [-38, -8]], legR: [[18, -46], [24, -3]] },
-  run:   { lean: 12, armL: [[-46, -146], [-58, -116]], armR: [[40, -126], [62, -144]], legL: [[-20, -44], [-64, -42]], legR: [[34, -58], [34, -6]] },
-  bow:   { lean: 42, armL: [[-24, -128], [-6, -94]], armR: [[26, -128], [16, -94]], ...LEGS },
-  sad:   { lean: 7, armL: [[-26, -130], [-20, -92]], armR: [[26, -130], [24, -92]], ...LEGS },
-  sit:   { drop: 38, armL: [[-36, -124], [-4, -104]], armR: [[36, -124], [34, -104]], legL: [[26, -86], [30, -41]], legR: [[42, -84], [46, -41]] },
+  wave:  { armL: DOWN_L, armR: [[44, -92], [54, -128]], ...LEGS },
+  hold:  { armL: DOWN_L, armR: [[38, -80], [54, -98]], ...LEGS },
+  point: { armL: DOWN_L, armR: [[42, -100], [66, -114]], ...LEGS },
+  shrug: { armL: [[-36, -86], [-55, -102]], armR: [[36, -86], [55, -102]], ...LEGS },
+  cheer: { armL: [[-52, -112], [-68, -150]], armR: [[52, -112], [68, -150]], legL: [[-14, -30], [-19, -3]], legR: [[14, -30], [19, -3]] },
+  think: { armL: DOWN_L, armR: [[40, -84], [22, -110]], ...LEGS },
+  walk:  { armL: DOWN_L, armR: [[34, -90], [38, -70]], legL: [[-16, -28], [-34, -10]], legR: [[14, -30], [22, -3]] },
+  run:   { lean: 12, armL: [[-36, -100], [-48, -80]], armR: [[36, -84], [54, -100]], legL: [[-12, -26], [-46, -30]], legR: [[26, -38], [25, -5]] },
+  bow:   { lean: 42, armL: [[-24, -86], [-2, -66]], armR: [[28, -84], [16, -62]], ...LEGS },
+  sad:   { lean: 6, armL: [[-26, -90], [-25, -64]], armR: [[26, -90], [27, -64]], ...LEGS },
+  sit:   { drop: 26, armL: [[-32, -84], [-4, -72]], armR: [[34, -86], [30, -70]], legL: [[22, -59], [25, -29]], legR: [[36, -58], [40, -29]] },
+  // Hinter einem Tisch: beide Hände liegen vorn
+  desk:  { armL: [[-38, -76], [-13, -62]], armR: [[38, -76], [13, -62]], ...LEGS },
 };
 
 // ===== Köpfe (relativ zur Kopfmitte, Radius rund 31) =====
 
-const arcs = (x, dir) => stroke([[x - 5, -3 + dir], [x, -3 - 4 * dir], [x + 5, -3 + dir]], 2.8);
+const arcs = (x, dir) => stroke([[x - 5, -4 + dir], [x, -4 - 2.5 * dir], [x + 5, -4 + dir]], 2.4);
 const brows = (outer, inner) => shift => stroke([[shift - 17, outer], [shift - 7, inner]], 2.6) + stroke([[shift + 17, outer], [shift + 7, inner]], 2.6);
 const FACES = {
   neutral:   { mouth: [[-7, 14], [7, 14]] },
-  happy:     { mouth: [[-10, 9], [0, 15], [10, 9]] },
+  happy:     { mouth: [[-12, 9], [-5, 15], [5, 15], [12, 9]] },
   laugh:     { eyes: 'up', open: true, mouth: [[-10, 9], [0, 15], [10, 9]] },
   surprised: { open: true, brow: brows(-15, -17), mouth: [[-5, 13], [5, 13]] },
   sad:       { brow: brows(-9, -14), mouth: [[-8, 17], [0, 11], [8, 17]] },
@@ -89,34 +104,35 @@ const FACES = {
 
 function face(id, side, talk) {
   const f = FACES[id];
-  const shift = side ? 11 : 0;
+  const shift = side ? 13 : 0;
   const gap = side ? 7.5 : 11;
   let out = f.eyes ? arcs(shift - gap, f.eyes === 'up' ? 1 : -1) + arcs(shift + gap, f.eyes === 'up' ? 1 : -1)
-                   : dot(shift - gap, -4) + dot(shift + gap, -4);
+                   : dot(shift - gap, side ? -8 : -4) + dot(shift + gap, -4);
   if (f.brow) out += f.brow(shift);
   if (side && (talk || f.open)) return out; // offener Mund steckt in der Kopfform
-  if (talk || f.open) return out + (['happy', 'laugh', 'neutral'].includes(id) ? area([[-11, 8, 1], [0, 10], [11, 8, 1], [7, 18], [0, 21], [-7, 18]], PAPER, 2.8) : ring(0, 15, 6, 5, PAPER, 2.8));
-  return out + stroke(f.mouth.map(([x, y]) => [side ? x * 0.7 + 17 : x, y]), 2.8);
+  if (talk || f.open) return out + (['happy', 'laugh', 'neutral'].includes(id) ? area([[-11, 8, 1], [0, 10], [11, 8, 1], [7, 18], [0, 21], [-7, 18]], PAPER, 2.4) : ring(0, 15, 6, 5, PAPER, 2.4));
+  return out + stroke(f.mouth.map(([x, y]) => [side ? x * 0.6 + 20 : x, y]), 2.4);
 }
 
 function headShape(side, open) {
   if (!side) return ring(0, 0, 30, 31);
-  const back = [[12, 29], [-6, 30], [-24, 19], [-30, 0], [-24, -20], [-4, -31], [18, -26]];
-  return open ? area([[36, -3, 1], [12, 9, 1], [29, 19, 1], ...back, [30, -14]])
-              : area([[31, -9], [36, 1], [30, 7], [29, 17], ...back]);
+  const back = [[10, 30], [-8, 30], [-24, 19], [-31, 0], [-24, -20], [-4, -31], [16, -28]];
+  // Offener Mund = Keil, der aus dem Kreis geschnitten ist
+  return open ? area([[35, -5, 1], [9, 7, 1], [26, 20, 1], ...back, [28, -18]])
+              : area([[30, -12], [34, -2], [31, 5], [29, 16], ...back]);
 }
 
 // ===== Besetzung =====
 // hairBack/hair: hinter/vor dem Gesicht; body: am Oberkörper; dress: Kleid statt Hemd
 
-const tie = (d = 0) => area(corners([[-4 + d, -170], [5 + d, -170], [3 + d, -162], [7 + d, -128], [1 + d, -120], [-5 + d, -128], [-2 + d, -162]]), INK, 2);
+const tie = () => area(corners([[-4, -117], [4, -117], [2, -111], [5, -86], [0, -80], [-5, -86], [-2, -111]]), INK, 2);
 
 const FIGURES = {
   biji: {
     name: 'ビジーさん',
-    hair: () => stroke([[-3, -31], [-9, -41], [-1, -49], [6, -43], [0, -39]], 2.6) + stroke([[5, -30], [13, -42]], 2.6) + stroke([[-10, -29], [-19, -38]], 2.6),
+    hair: () => stroke([[-1, -31], [-4, -39], [3, -43], [6, -38]], 2.2) + stroke([[-8, -30], [-13, -37]], 2.2) + stroke([[-15, -27], [-21, -33]], 2.2),
     // Fliegende Krawatte beim Rennen, große Armbanduhr
-    body: pose => (pose === 'run' ? area(corners([[-2, -168], [-34, -160], [-48, -166], [-46, -152], [-32, -150], [-2, -161]]), INK, 2) : tie()),
+    body: pose => (pose === 'run' ? area(corners([[-1, -117], [-24, -110], [-36, -115], [-35, -103], [-23, -102], [-1, -111]]), INK, 2) : tie()),
     watch: true,
   },
   mariko: {
@@ -126,16 +142,16 @@ const FIGURES = {
                            : area([[0, -41], [-28, -33], [-40, -6], [-42, 27, 1], [-28, 33], [-16, 27, 1], [16, 27, 1], [28, 33], [42, 27, 1], [40, -6], [28, -33]], INK),
     hair: side => side ? area([[24, -21, 1], [6, -36], [-16, -34], [-34, -12], [-33, 25, 1], [-14, 26, 1], [-8, 4], [-6, -12], [10, -14]], INK, 2) + clip(-12, -22)
                        : area([[-31, 6, 1], [-32, -16], [-14, -36], [10, -36], [31, -18], [31, 6, 1], [25, -8], [10, -20, 1], [-6, -11], [-25, -8]], INK, 2) + clip(17, -24),
-    body: (pose, hem) => [[-14, -140], [6, -148], [18, -128], [-6, -118], [-20, -98], [12, -100], [2, -80], [26, -76], [-24, -72]].filter(([, y]) => y < hem - 6).map(([x, y]) => dot(x, y, 2.4)).join(''),
+    body: (pose, hem) => [[-7, -103], [7, -96], [-11, -87], [4, -81], [15, -73], [-16, -70], [-4, -63], [11, -57], [-17, -53]].filter(([, y]) => y < hem - 6).map(([x, y]) => dot(x, y, 1.8)).join(''),
   },
   okada: {
     name: '岡田部長',
     wide: 8,
     hair: side => (side ? stroke([[-29, -6], [-37, -2], [-33, 6], [-38, 12], [-27, 13]], 2.6) : stroke([[-30, -4], [-38, 0], [-33, 6], [-37, 12], [-28, 12]], 2.6) + stroke([[30, -4], [38, 0], [33, 6], [37, 12], [28, 12]], 2.6))
       + stroke([[-16, -27], [0, -36], [18, -27]], 2.6)
-      + (side ? ring(3, -4, 7.5, 8, 'none', 2.4) + ring(20, -4, 7.5, 8, 'none', 2.4) : ring(-11, -4, 8, 8, 'none', 2.4) + ring(11, -4, 8, 8, 'none', 2.4) + stroke([[-3, -5], [3, -5]], 2.4)),
+      + (side ? ring(5.5, -8, 7.2, 7.6, 'none', 2.2) + ring(20.5, -4, 7.2, 7.6, 'none', 2.2) : ring(-11, -4, 8, 8, 'none', 2.4) + ring(11, -4, 8, 8, 'none', 2.4) + stroke([[-3, -5], [3, -5]], 2.4)),
     mustache: side => side ? area([[34, 3, 1], [22, 4], [13, 11, 1], [26, 10]], INK, 2) : area([[0, 5, 1], [-9, 4], [-16, 11, 1], [0, 9], [16, 11, 1], [9, 4]], INK, 2),
-    body: () => area(corners([[0, -165], [-13, -172], [-13, -157], [0, -163], [13, -157], [13, -172]]), INK, 2) + dot(0, -142, 2) + dot(0, -124, 2),
+    body: () => area(corners([[0, -112], [-11, -118], [-11, -105], [0, -110], [11, -105], [11, -118]]), INK, 2) + dot(0, -94, 1.6) + dot(0, -80, 1.6),
   },
   lena: {
     name: 'レナさん',
@@ -143,7 +159,7 @@ const FIGURES = {
                            : area([[-28, -12, 1], [-48, -14], [-54, 8], [-44, 26, 1], [-40, 8], [-28, 4, 1]]) + area([[28, -12, 1], [48, -14], [54, 8], [44, 26, 1], [40, 8], [28, 4, 1]]),
     hair: side => side ? area([[26, -17, 1], [10, -34], [-14, -33], [-31, -12], [-28, 8, 1], [-12, -10], [8, -16]]) + stroke([[-22, -12], [-10, -25]], 2) + stroke([[-8, -18], [6, -27]], 2)
                        : area([[-31, 0, 1], [-28, -22], [0, -37], [28, -22], [31, 0, 1], [18, -14], [0, -19], [-18, -14]]) + stroke([[-14, -21], [-6, -30]], 2) + stroke([[14, -21], [6, -30]], 2),
-    body: () => [-140, -122, -104].map(y => stroke([[-21, y], [0, y + 3], [21, y]], 2.4)).join(''),
+    body: () => [-88, -76].map((y, i) => stroke([[-16 - i * 2, y], [0, y + 2], [16 + i * 2, y]], 2)).join(''),
   },
   yamamoto: {
     name: '山本さん',
@@ -151,7 +167,7 @@ const FIGURES = {
     hairBack: side => ring(side ? -18 : 0, -40, 13, 11),
     hair: side => (side ? area([[27, -17, 1], [8, -35], [-16, -32], [-32, -10], [-28, 10, 1], [-14, -10], [8, -19]]) : area([[-31, -2, 1], [-27, -23], [0, -35], [27, -23], [31, -2, 1], [16, -19], [0, -22], [-16, -19]]))
       + stroke([[-14, -23], [-4, -29]], 2),
-    body: (pose, hem) => stroke([[-17, -136], [-19, -110], [-21, hem - 5]], 2.4) + stroke([[17, -136], [19, -110], [21, hem - 5]], 2.4) + stroke([[-17, -136], [0, -133], [17, -136]], 2.4) + box(-10, -116, 20, 15, PAPER, 2.4),
+    body: (pose, hem) => stroke([[-12, -98], [-15, -76], [-17, hem - 4]], 2) + stroke([[12, -98], [15, -76], [17, hem - 4]], 2) + stroke([[-12, -98], [0, -96], [12, -98]], 2) + box(-7, -84, 14, 11, PAPER, 2),
   },
 };
 
@@ -166,13 +182,13 @@ const HELD = {
   phone: () => box(-6, -20, 13, 24) + stroke([[-2, -14], [3, -14]], 2),
   bag: () => stroke([[-7, 10], [-6, 1], [6, 1], [7, 10]], 2.6) + box(-20, 10, 40, 27) + stroke([[-20, 21], [20, 21]], 2),
   book: () => area(corners([[-4, -22], [14, -28], [14, 2], [-4, 8]])) + area(corners([[14, -28], [32, -22], [32, 8], [14, 2]])),
-  umbrella: () => stroke([[0, 14], [0, -146]], 3.4) + stroke([[0, 14], [5, 21], [11, 14]], 3)
-    + area([[-84, -104, 1], [-66, -136], [0, -160], [66, -136], [84, -104, 1], [56, -111], [28, -104, 1], [0, -111], [-28, -104, 1], [-56, -111]])
-    + stroke([[-28, -104], [-19, -138], [0, -159], [19, -138], [28, -104]], 2.2) + stroke([[0, -160], [0, -168]], 3),
+  umbrella: () => stroke([[0, 12], [0, -128]], 2.8) + stroke([[0, 12], [4, 18], [9, 12]], 2.4)
+    + area([[-72, -92, 1], [-57, -120], [0, -141], [57, -120], [72, -92, 1], [48, -98], [24, -92, 1], [0, -98], [-24, -92, 1], [-48, -98]])
+    + stroke([[-24, -92], [-16, -121], [0, -140], [16, -121], [24, -92]], 2) + stroke([[0, -141], [0, -148]], 2.6),
 };
 
 function shoe([x, y], dir) {
-  return area([[x - 5 * dir, y - 4], [x + 4 * dir, y - 5], [x + 15 * dir, y], [x + 13 * dir, y + 4], [x - 5 * dir, y + 4]], INK, 2);
+  return area([[x - 3 * dir, y - 2], [x + 4 * dir, y - 3], [x + 11 * dir, y + 1], [x + 9 * dir, y + 3], [x - 3 * dir, y + 3]], INK, 1.8);
 }
 
 function figureMarkup(id, { pose = 'stand', face: mood = 'happy', side = false, flip = false, talk = false, hold } = {}) {
@@ -181,19 +197,32 @@ function figureMarkup(id, { pose = 'stand', face: mood = 'happy', side = false, 
   if (!f || !p || !FACES[mood] || (hold && !HELD[hold])) throw new Error(`Unbekannte Figur, Pose, Gesicht oder Gegenstand: ${id}/${pose}/${mood}/${hold}`);
   const wide = f.wide || 0;
   // Im Sitzen und Verbeugen endet das Oberteil an der Hüfte; der Rock kippt nicht mit
-  const hem = f.dress && pose !== 'sit' && pose !== 'bow' ? [36, -58] : [27 + wide, HIP + 2];
-  const leg = (x, [knee, foot], dir) => stroke([[x, HIP], knee, foot], 3) + shoe(foot, dir);
-  const hand = ([[ex, ey], [x, y]], watch) => (watch ? ring(x + (ex - x) * 0.32, y + (ey - y) * 0.32, 4.6, 4.6, PAPER, 3.6) : '') + ring(x, y, 5, 5, PAPER, 2.6);
-  const arm = (x, joints, watch) => stroke([[x, -160], joints[0], [joints[1][0], joints[1][1] + (joints[1][1] < joints[0][1] ? 4 : -4)]]) + hand(joints, watch && joints[1][1] < joints[0][1]);
-  const torso = area([[-9, -172, 1], [-20 - wide / 2, -163], [-23 - wide, -130], [-hem[0], hem[1], 1], [hem[0], hem[1], 1], [23 + wide, -130], [20 + wide / 2, -163], [9, -172, 1]]);
+  const hem = f.dress && pose !== 'sit' && pose !== 'bow' ? [27, -42] : [22 + wide / 2, HIP + 2];
+  const leg = (x, [knee, foot], dir) => stroke([[x, HIP], knee, foot]) + shoe(foot, dir);
+
+  // Ein Zug vom Halsansatz über die Schulter bis zur Hand
+  const arm = (dir, [elbow, [x, y], back], watch) => {
+    const line = stroke([[dir * 8, -115], [dir * (19 + wide / 2), -106], elbow, [x, y]]);
+    if (back) return line;
+    const wrist = watch && y < elbow[1] ? ring(x + (elbow[0] - x) * 0.4, y + (elbow[1] - y) * 0.4, 3.8, 3.8, PAPER, 2.8) : '';
+    const thumb = Math.abs(x) > 30 ? stroke([[x - dir * 2, y - 3], [x - dir * 5, y - 9]], 2.4) : '';
+    return line + wrist + thumb + ring(x, y, 4.6, 4.2, PAPER, 2.2);
+  };
+
+  // Rumpf: Fläche ohne Rand, dann nur Seiten und Saum. Hals und Schultern bleiben offen.
+  const w = 16 + wide / 2;
+  const torso = `<path d="M-9 -118L${-w} -104L${-hem[0]} ${hem[1]}H${hem[0]}L${w} -104L9 -118Z" fill="${PAPER}"/>`
+    + stroke([[-w, -98], [-w - 2, -84], [-hem[0], hem[1] - 1]]) + stroke([[w, -98], [w + 2, -84], [hem[0], hem[1] - 1]])
+    + stroke([[-hem[0], hem[1]], [0, hem[1] + 1.5], [hem[0], hem[1]]]);
+
   const open = talk || Boolean(FACES[mood].open);
-  const head = move(0, -200,
-    (f.hairBack ? f.hairBack(side) : '') + headShape(side, open) + face(mood, side, talk) + f.hair(side) + (f.mustache ? f.mustache(side) : ''));
-  const upper = arm(-20 - wide / 2, p.armL) + torso + f.body(pose, hem[1]) + head
-    + (hold ? move(...p.armR[1], HELD[hold]()) : '') + arm(20 + wide / 2, p.armR, f.watch);
+  const head = move(0, HEAD_Y,
+    (f.hairBack ? f.hairBack(side) : '') + headShape(side, open) + face(mood, side, talk) + f.hair(side) + (f.mustache ? f.mustache(side) : ''), ' scale(1.08)');
+  const upper = arm(-1, p.armL) + (p.armR[2] ? arm(1, p.armR) : '') + torso + f.body(pose, hem[1]) + head
+    + (hold ? move(...p.armR[1], HELD[hold]()) : '') + (p.armR[2] ? '' : arm(1, p.armR, f.watch));
   const toLeft = side || ['walk', 'run', 'sit'].includes(pose) ? 1 : -1;
-  const skirt = f.dress && pose === 'bow' ? area(corners([[-24, HIP - 12], [24, HIP - 12], [34, -58], [-34, -58]])) : '';
-  const all = leg(-11, p.legL, toLeft) + leg(11, p.legR, 1) + skirt + (p.lean ? `<g transform="rotate(${p.lean} 0 ${HIP})">${upper}</g>` : upper);
+  const skirt = f.dress && pose === 'bow' ? area(corners([[-19, HIP - 8], [19, HIP - 8], [26, -42], [-26, -42]])) : '';
+  const all = leg(-9, p.legL, toLeft) + leg(9, p.legR, 1) + skirt + (p.lean ? `<g transform="rotate(${p.lean} 0 ${HIP})">${upper}</g>` : upper);
   return move(0, p.drop || 0, all, flip ? ' scale(-1 1)' : '');
 }
 
@@ -210,63 +239,67 @@ function catMarkup() {
     + stroke([[-7, 0], [-7, -14]], 2.4) + stroke([[7, 0], [7, -14]], 2.4);
 }
 
-// ===== Schauplätze (Bildfeld 360 × 320, Boden bei 292) =====
+// ===== Schauplätze (rundes Bild, 360 × 360; Boden bei 276, darunter steht der Ort) =====
 
-const W = 360;
-const H = 320;
-const GROUND = 292;
+const SIZE = 360;
+const R = 172;
+const GROUND = 276;
+const CUT = 294;
 
-const towers = [[8, 120, 44], [58, 84, 38], [104, 138, 50], [214, 104, 42], [262, 70, 40], [308, 128, 46]];
+const tower = (x, y, w, base) => stroke(corners([[x, base], [x, y], [x + w, y], [x + w, base]]), 2)
+  + Array.from({ length: Math.floor((base - y - 10) / 9) }, (_, i) => stroke([[x + 5, y + 9 + i * 9], [x + w - 5, y + 9 + i * 9]], 1.8)).join('');
+
 const PLACES = {
-  none: () => stroke([[14, GROUND], [180, GROUND + 1], [346, GROUND]], 2.4),
-  street: () => towers.map(([x, y, w]) => stroke(corners([[x, 214], [x, y], [x + w, y], [x + w, 214]]), 2)
-      + [0, 1, 2].map(i => stroke([[x + 10, y + 16 + i * 18], [x + w - 10, y + 16 + i * 18]], 1.6)).join('')).join('')
-    + stroke([[6, 215], [180, 213], [354, 215]], 2.2) + stroke([[6, GROUND + 10], [180, GROUND + 9], [354, GROUND + 10]], 2.4),
-  station: () => stroke(corners([[30, 214], [30, 74], [330, 74], [330, 214]]), 2.4) + stroke(corners([[16, 74], [36, 52], [324, 52], [344, 74], [16, 74]]), 2.4)
-    + box(68, 90, 50, 42, PAPER, 2.4) + label(93, 121, '駅', 30)
-    + [52, 100].map(x => stroke(corners([[x, 214], [x, 140], [x + 34, 140], [x + 34, 214]]), 2)).join('') + stroke(corners([[258, 214], [258, 146], [316, 146], [316, 214]]), 2) + stroke([[287, 146], [287, 214]], 1.8)
-    + stroke([[6, 215], [180, 213], [354, 215]], 2.2),
-  home: () => box(24, 46, 74, 66, PAPER, 2.4) + stroke([[61, 46], [61, 112]], 2) + stroke([[24, 79], [98, 79]], 2)
-    + stroke([[6, GROUND - 24], [354, GROUND - 24]], 2.2)
-    + area([[206, 246, 1], [214, 214], [250, 214], [258, 246, 1]], PAPER, 2.6) + area([[198, 272, 1], [200, 244, 1], [270, 238], [344, 246], [346, 272, 1]]) + stroke([[198, 272], [198, 290]], 3) + stroke([[346, 272], [346, 290]], 3),
-  office: () => box(118, 44, 124, 74, PAPER, 2.4) + stroke([[180, 44], [180, 118]], 2) + stroke([[130, 118], [130, 88], [146, 88], [146, 118]], 1.8) + stroke([[196, 118], [196, 72], [216, 72], [216, 118]], 1.8)
-    + stroke([[6, GROUND - 40], [354, GROUND - 40]], 2),
-  cafe: () => stroke([[20, 96], [340, 96]], 2.4) + [40, 72, 104, 252, 284, 316].map(x => stroke(corners([[x - 8, 78], [x - 7, 94], [x + 7, 94], [x + 8, 78], [x - 8, 78]]), 2)).join('')
-    + stroke([[6, GROUND], [354, GROUND]], 2.2),
+  none:    { label: '', draw: () => '' },
+  street:  { label: 'みち', draw: () => tower(62, 122, 24, 176) + tower(91, 98, 20, 176) + tower(116, 134, 26, 176)
+    + stroke([[40, 178], [100, 176], [148, 178]], 2) + stroke([[128, 180], [120, 206], [66, 238], [38, 262]], 2) + stroke([[148, 180], [158, 204], [118, 240], [86, 282]], 2) },
+  station: { label: 'えき', draw: () => stroke(corners([[38, 214], [38, 146], [116, 146], [116, 214]]), 2) + stroke(corners([[30, 146], [42, 132], [112, 132], [124, 146], [30, 146]]), 2)
+    + box(64, 152, 26, 22, PAPER, 2) + label(77, 169, '駅', 16) + stroke(corners([[62, 214], [62, 184], [92, 184], [92, 214]]), 2) + stroke([[77, 184], [77, 214]], 1.8)
+    + stroke([[22, 215], [80, 214], [130, 216]], 2) },
+  home:    { label: 'うち', draw: () => area([[212, 226, 1], [216, 204], [244, 203], [250, 226, 1]]) + area([[204, 250, 1], [206, 226, 1], [262, 221], [326, 227], [328, 250, 1]])
+    + stroke([[206, 250], [206, 266]]) + stroke([[326, 250], [326, 262]]) },
+  office:  { label: 'かいしゃ', draw: () => '' },
+  cafe:    { label: 'きっさてん', draw: () => [110, 250].map(x => stroke([[x, 22], [x, 54]], 2) + area([[x - 17, 70, 1], [x - 9, 55], [x + 9, 55], [x + 17, 70, 1]], PAPER, 2)).join('') },
 };
 
-// Gegenstände im Bild (vor den Figuren)
+// Gegenstände im Bild (vor den Figuren, mit behind: true dahinter)
 const PROPS = {
-  clock: () => ring(0, 0, 24, 25) + stroke([[0, 0], [0, -15]], 3) + stroke([[0, 0], [-9, 7]], 3) + stroke([[-34, -18], [-42, -26]], 2.4) + stroke([[34, -18], [42, -26]], 2.4) + stroke([[-36, 4], [-46, 5]], 2.4) + stroke([[36, 4], [46, 5]], 2.4),
-  desk: () => area(corners([[-62, -78], [62, -78], [62, -66], [-62, -66]])) + stroke([[-54, -66], [-54, 0]]) + stroke([[54, -66], [54, 0]]) + box(-40, -108, 44, 28) + stroke([[-18, -80], [-18, -78]]) + stroke([[20, -80], [48, -80]], 5),
-  table: () => ring(0, -76, 58, 9) + stroke([[0, -67], [0, 0]]) + stroke([[-24, 0], [0, -6], [24, 0]]),
-  umbrella: () => stroke([[0, -92], [0, 2]], 3) + area([[0, -4, 1], [-11, -60], [-4, -80, 1], [4, -80, 1], [11, -60]], INK, 2) + stroke([[0, -80], [0, -96], [7, -102], [13, -94]], 3),
-  stool: () => stroke([[-22, -48], [22, -48]], 4) + stroke([[-16, -48], [-20, 0]]) + stroke([[16, -48], [20, 0]]),
-  cat: catMarkup,
+  clock: () => ring(0, 0, 24, 25) + stroke([[0, 0], [0, -15]]) + stroke([[0, 0], [-10, 7]]) + stroke([[-17, 18], [-21, 26]]) + stroke([[17, 18], [21, 26]])
+    + stroke([[-30, -20], [-38, -28]], 2) + stroke([[30, -20], [38, -28]], 2) + stroke([[-34, 0], [-44, 1]], 2) + stroke([[34, 0], [44, 1]], 2),
+  desk: () => area(corners([[-62, -48], [-46, -72], [66, -72], [62, -48]])) + area(corners([[-62, -48], [62, -48], [62, 0], [-62, 0]])) + stroke([[66, -72], [66, -14], [62, 0]])
+    + area(corners([[-30, -58], [-28, -90], [10, -90], [12, -58]])) + stroke([[-20, -80], [2, -80]], 1.8) + stroke([[-20, -72], [-4, -72]], 1.8)
+    + area([[26, -56, 1], [30, -68], [46, -68], [50, -56, 1]]) + stroke([[24, -69], [28, -75], [48, -75], [52, -69]], 3.4),
+  table: () => area([[-70, -50], [-52, -40], [0, -35], [52, -40], [70, -50], [70, -14, 1], [48, -20], [26, -10], [0, -18], [-26, -10], [-48, -20], [-70, -14, 1]])
+    + ring(0, -52, 70, 14) + stroke([[-50, -12], [-50, 2]]) + stroke([[50, -12], [50, 2]]),
+  umbrella: () => stroke([[0, -74], [0, 2]]) + area([[0, -4, 1], [-9, -48], [-3, -64, 1], [3, -64, 1], [9, -48]], INK, 2) + stroke([[0, -64], [0, -78], [6, -83], [11, -76]]),
+  stool: () => stroke([[-20, -34], [20, -34]], 3.4) + stroke([[-14, -34], [-18, 0]]) + stroke([[14, -34], [18, 0]]),
+  cat: () => `<g transform="scale(.72)">${catMarkup()}</g>`,
 };
 
 const EFFECTS = {
-  rain: () => Array.from({ length: 34 }, (_, i) => {
-    const x = (i * 67) % 350 + 8;
-    const y = (i * 41) % 262 + 14;
-    return stroke([[x, y], [x - 5, y + 15]], 1.6);
+  rain: () => Array.from({ length: 30 }, (_, i) => {
+    // Raster mit Versatz: gleichmäßig verteilt, aber ohne sichtbare Reihen
+    const x = (i % 6) * 60 + 12 + wobble(i, 3, 1) * 34;
+    const y = Math.floor(i / 6) * 48 + 34 + wobble(i, 7, 2) * 30;
+    return stroke([[x, y], [x - 4, y + 12]], 1.7);
   }).join(''),
 };
 
 // Kleine Zeichen neben einer Figur
 const MARKS = {
-  speed: () => [-150, -110, -70].map((y, i) => stroke([[-84 - i * 6, y], [-116 - i * 4, y + 1]], 2.4)).join(''),
-  sweat: () => [[42, -226], [52, -210], [-44, -224]].map(([x, y]) => area([[x, y - 8, 1], [x + 4, y + 1], [x, y + 5], [x - 4, y + 1]], PAPER, 2)).join(''),
-  gloom: () => stroke([[-22, -262], [-8, -278], [6, -262], [-10, -254], [-20, -268], [2, -280], [20, -266], [8, -254], [-6, -270], [14, -278], [26, -262]], 2.2),
-  shine: () => [[-22, -250, -30, -262], [0, -256, 0, -270], [22, -250, 30, -262]].map(([a, b, c, d]) => stroke([[a, b], [c, d]], 2.4)).join(''),
-  notes: () => [[40, -246], [66, -262]].map(([x, y]) => ring(x, y, 5, 4, INK, 2) + stroke([[x + 5, y], [x + 5, y - 20], [x + 13, y - 14]], 2.4)).join(''),
+  steps: () => [[-50, -16], [-58, -10], [-66, -3]].map(([x, y]) => stroke([[x, y], [x - 3, y + 5], [x - 2, y + 10]], 2)).join(''),
+  speed: () => [[-70, -46], [-76, -30], [-70, -14]].map(([x, y]) => stroke([[x, y], [x - 20, y + 1]], 2)).join(''),
+  sweat: () => [[44, -170, 8, -5], [50, -156, 9, -1], [37, -183, 5, -8]].map(([x, y, a, b]) => stroke([[x, y], [x + a, y + b]], 3)).join(''),
+  gloom: () => stroke([[-22, -200], [-8, -214], [6, -200], [-10, -193], [-20, -205], [2, -216], [20, -204], [8, -193], [-6, -207], [14, -214], [26, -200]], 1.8),
+  shine: () => [[-18, -198, -25, -208], [0, -202, 0, -214], [18, -198, 25, -208]].map(([a, b, c, d]) => stroke([[a, b], [c, d]], 2)).join(''),
+  notes: () => [[44, -176], [66, -190]].map(([x, y]) => ring(x, y, 4, 3, INK, 1.8) + stroke([[x + 4, y], [x + 4, y - 16], [x + 11, y - 11]], 2)).join(''),
 };
 
 const escapeXml = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 // Sprechblase: x/y = Mitte, to = [x, y] der Spitze am Mund
 function bubble({ x, y, to, lines }) {
-  const rx = Math.max(...lines.map(l => l.length)) * 8.6 + 17;
+  const rx = Math.max(...lines.map(l => l.length)) * 8.6 + 15;
   const ry = lines.length * 11 + 13;
   const angle = Math.atan2((to[1] - y) / ry, (to[0] - x) / rx);
   const at = a => [x + rx * Math.cos(a), y + ry * Math.sin(a)];
@@ -281,23 +314,31 @@ function bubble({ x, y, to, lines }) {
 const wrap = (label, viewBox, cls, markup) => `<svg class="${cls}" viewBox="${viewBox}" role="img" aria-label="${escapeXml(label)}">${markup}</svg>`;
 
 function figureSvg(id, options = {}) {
-  return wrap(FIGURES[id]?.name || '', '-110 -290 235 300', 'figure', figureMarkup(id, options));
+  return wrap(FIGURES[id]?.name || '', '-98 -215 208 222', 'figure', figureMarkup(id, options));
 }
 
-function sceneSvg({ place = 'none', actors = [], props = [], effects = [], bubbles = [], alt = '' }) {
-  const part = (group, name) => {
+let clipCount = 0;
+
+function sceneSvg({ place = 'none', caption, actors = [], props = [], effects = [], bubbles = [], alt = '' }) {
+  const pick = (group, name) => {
     if (!group[name]) throw new Error(`Unbekannter Bildbaustein: ${name}`);
-    return group[name]();
+    return group[name];
   };
-  const at = (list, y, draw) => list.map(o => move(o.x, o.y ?? y, draw(o), ` scale(${o.scale ?? 0.88})`)).join('');
-  return wrap(alt, `0 0 ${W} ${H}`, 'scene',
-    `<rect width="${W}" height="${H}" fill="${PAPER}"/>` + part(PLACES, place)
-    + at(props.filter(o => o.behind), GROUND, o => part(PROPS, o.id))
-    + effects.map(e => part(EFFECTS, e)).join('')
-    + at(actors, GROUND, a => figureMarkup(a.id, a) + (a.marks || []).map(m => a.flip ? `<g transform="scale(-1 1)">${part(MARKS, m)}</g>` : part(MARKS, m)).join(''))
-    + at(props.filter(o => !o.behind), GROUND, o => part(PROPS, o.id))
-    + bubbles.map(bubble).join('')
-    + path(curve(corners([[3, 3], [W - 3, 3], [W - 3, H - 3], [3, H - 3]]), true), 'none', 3));
+  const at = (list, draw) => list.map(o => move(o.x, o.y ?? GROUND, draw(o), ` scale(${o.scale ?? 1})`)).join('');
+  const { label: name, draw } = pick(PLACES, place);
+  const text = escapeXml(caption ?? name);
+  const clip = `scene-clip-${++clipCount}`;
+  const half = Math.sqrt(R * R - (CUT - SIZE / 2) ** 2) - 1;
+  return wrap(alt, `0 0 ${SIZE} ${SIZE}`, 'scene',
+    `<clipPath id="${clip}"><circle cx="${SIZE / 2}" cy="${SIZE / 2}" r="${R}"/></clipPath><circle cx="${SIZE / 2}" cy="${SIZE / 2}" r="${R}" fill="${PAPER}"/>`
+    + `<g clip-path="url(#${clip})">` + draw()
+    + at(props.filter(o => o.behind), o => pick(PROPS, o.id)())
+    + effects.map(e => pick(EFFECTS, e)()).join('')
+    + at(actors, a => figureMarkup(a.id, a) + (a.marks || []).map(m => a.flip ? `<g transform="scale(-1 1)">${pick(MARKS, m)()}</g>` : pick(MARKS, m)()).join(''))
+    + at(props.filter(o => !o.behind), o => pick(PROPS, o.id)()) + '</g>'
+    + `<circle cx="${SIZE / 2}" cy="${SIZE / 2}" r="${R}" fill="none" stroke="${INK}" stroke-width="2"/>`
+    + (text ? path(`M${SIZE / 2 - half} ${CUT}H${SIZE / 2 + half}`, 'none', 2) + label(SIZE / 2, CUT + 30, text, 20) : '')
+    + bubbles.map(bubble).join(''));
 }
 
 if (typeof module !== 'undefined' && module.exports) {
