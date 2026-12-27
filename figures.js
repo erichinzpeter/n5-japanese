@@ -161,7 +161,7 @@ function faceMarkup(mood, view, talk, { soft, moustache, glasses, nose }) {
   const arc = { up: arcUp, down: arcDown }[f.eyes];
   // Hinter der Brille sind die Lidbögen schmaler
   const draw = !arc ? (glasses && view === 'side' ? (x, y) => place(x, y, eye(0, 0), 0, 0.82, 0.82) : eye) : glasses ? (x, y) => place(x, y, arc(0, 0), 0, view === 'side' ? 0.48 : 0.75, 0.65) : view === 'side' && !soft ? (x, y) => place(x, y, arc(0, 0), 0, 0.85, 0.95) : arc;
-  const raise = glasses ? 4 : 0;
+  const raise = glasses ? 5.6 : 0;
   if (view === 'side' && !soft) {
     const tilted = Boolean(open);
     const lift = glasses ? 6 : 0;
@@ -249,7 +249,7 @@ const FIGURES = {
       front: () => [black([[0, -41], [-19, -38], [-33, -23], [-37, -2], [-38, 15], [-41, 25], [-36, 29], [-30, 26, 1], [-24, 31], [-17, 25], [0, 10], [16, 23], [21, 29], [27, 25, 1], [34, 31], [39, 25], [38, 12], [36, -4], [32, -24], [18, -38]]),
         black([[-25, 4, 1], [-28, -14], [-20, -32], [0, -38], [20, -32], [28, -14], [25, 4, 1], [22, -11], [9, -28, 1], [-2, -21], [-18, -14]]) + clip(18, -28, 34)],
       // Gedreht: Pony vom Scheitel nach vorn, die Seite hinter das Ohr gestrichen, im Nacken ungleiche Spitzen
-      side:  () => ['', black([[24, -17, 1], [23, -26], [14, -37], [0, -42], [-17, -39], [-31, -29], [-38, -13], [-39, 4], [-40, 16], [-45, 25], [-41, 29], [-35, 26, 1], [-31, 33], [-25, 28, 1], [-20, 32], [-15, 24], [-14, 14, 1], [-18, 8], [-19, -1], [-14, -8, 1], [-5, -10, 1], [-3, -15], [1, -14, 1], [7, -28, 1], [11, -21], [15, -19, 1], [18, -20]]) + clip(10, -32, 24) + stroke([[-11, -4], [-15, -6], [-18, 0], [-15, 8], [-11, 6]], 3)],
+      side:  () => ['', black([[24, -17, 1], [23, -26], [14, -37], [0, -42], [-17, -39], [-31, -29], [-38, -13], [-39, 4], [-40, 16], [-45, 25], [-41, 29], [-35, 26, 1], [-31, 33], [-25, 28, 1], [-20, 32], [-15, 24], [-14, 14, 1], [-15, 8], [-18, 0], [-14.5, -7.5, 1], [-5, -10, 1], [-3, -15], [1, -14, 1], [7, -28, 1], [11, -21], [15, -19, 1], [18, -20]]) + clip(10, -32, 24) + stroke([[-11, -4], [-15, -6], [-18, 0], [-15, 8], [-11, 6]], 3)],
       back:  () => ['', black([[0, -41], [-19, -38], [-33, -23], [-37, -2], [-38, 14], [-41, 25], [-35, 30], [-27, 27, 1], [-19, 33], [-9, 32], [-4, 29, 1], [5, 34], [16, 33], [21, 28, 1], [29, 32], [38, 28], [39, 13], [36, -4], [32, -24], [18, -38]]) + clip(-19, -25, -32)],
     },
     // Runder Kragen
@@ -422,6 +422,51 @@ const POSES = {
   read:  { left: { ...flipArm(arm([[13, -117], [30, -110], [38, -92], [31, -80]], 'fist', -100)), front: true }, right: { ...arm([[14, -119], [33, -109], [40, -91], [31, -79]], 'fist', -100), front: true }, desk: 'book', nod: -4, at: [-1, 1], cut: 1 },
 };
 
+// Jede Figur geht, liest und steht auf ihre Weise. Schlüssel: Pose, beim Stehen mit Ansicht (talk = spricht)
+const HUNG = arm([[14, -117], [25, -106], [29, -90], [27, -76]], 'fist', 96);
+const HIP = { ...back([[-13, -117], [-28, -104], [-39, -86, 1], [-20, -76]]), fixed: true };
+const MANNERS = {
+  // eilig: weiter Schritt, vorgebeugt
+  biji: {
+    walk: { left: arm([[-13, -112], [-24, -98], [-37, -91]], 'fist', 150), right: arm([[14, -113], [27, -95], [42, -109]], 'fist', -48), tilt: 9, at: [4, 0], legs: [[[[-8, 0], [-17, 0.4], [-37, 0.66]], 1, 56], [[[9, 0], [21, 0.45], [27, 0.98]], 1, -6]] },
+    'stand/talk': { left: REST.low, right: arm([[14, -112], [23, -96], [30, -88, 1], [42, -98]], 'open', -30) },
+  },
+  // kleine Schritte, ein Arm ruht
+  mariko: {
+    walk: { left: REST.round, right: arm([[13, -113], [23, -99], [31, -84]], 'fist', 50), tilt: 0, legs: [[[[-7, 0], [-9, 0.45], [-20, 0.86]], 1, 34], [[[8, 0], [12, 0.5], [13, 1]], 1]] },
+    read: { tilt: 3, nod: -10, at: [-2, 1] },
+    'stand/side': { left: flipArm(HUNG), right: flipArm(REST.close) },
+  },
+  // schlendert mit den Händen auf dem Rücken, leicht zurückgelehnt
+  geenen: {
+    walk: { left: REST.sharp, right: flipArm(REST.low), tilt: -5, at: [-1, 0], legs: [[[[-8, 0], [-10, 0.5], [-13, 1]], 1], [[[9, 0], [19, 0.45], [31, 0.93]], 1, -22]] },
+    read: { tilt: -4, nod: 8, at: [2, 0], shift: 3 },
+    'stand/side': { left: flipArm(HUNG), right: flipArm(REST.sharp) },
+    'stand/back': { left: REST.close, right: HUNG },
+  },
+  // federnd, das vordere Knie hoch
+  maehner: {
+    walk: { left: arm([[-13, -112], [-27, -103], [-42, -108]], 'fist', 205), right: arm([[14, -113], [25, -98], [34, -82]], 'fist', 60), tilt: -3, at: [1, 0], legs: [[[[-8, 0], [-12, 0.5], [-17, 1]], 1], [[[9, 0], [27, 0.3, 1], [27, 0.76]], 1, 6]] },
+    read: { upright: true, tilt: -3, nod: 7, at: [1, 0], legs: STANCES[2].legs },
+    'stand/front': { left: flipArm(HUNG), right: HUNG },
+    'stand/talk': { left: REST.close, right: arm([[14, -112], [26, -100], [40, -97]], 'open', -8) },
+  },
+  // eine Hand in der Hüfte
+  braun: {
+    walk: { left: HIP, right: arm([[13, -113], [26, -97], [39, -97]], 'fist', -12), tilt: 3, legs: [[[[-8, 0], [-15, 0.45], [-27, 0.84]], 1, 40], [[[9, 0], [13, 0.5], [12, 1]], 1]] },
+    read: { tilt: -3, nod: 13, at: [3, 1], shift: -2 },
+    'stand/side': { left: HIP, right: HUNG },
+    'stand/talk': { left: REST.close, right: arm([[13, -112], [22, -97], [29, -89, 1], [41, -101]], 'open', -36) },
+  },
+  // steif, die Arme hängen, kleine Schritte
+  nakayama: {
+    walk: { left: flipArm(arm([[14, -117], [26, -104], [31, -88], [33, -75]], 'fist', 80)), right: arm([[14, -117], [26, -106], [32, -91], [38, -79]], 'fist', 60), tilt: 6, at: [4, 1], legs: [[[[-8, 0], [-13, 0.48], [-24, 0.9]], 1, 26], [[[9, 0], [13, 0.5], [18, 1]], 1]] },
+    read: { upright: true, tilt: 2, nod: -5, at: [0, 0], legs: STANCES[1].legs },
+    'stand/front': { left: flipArm(HUNG), right: flipArm(REST.round) },
+    'stand/talk': { left: REST.round, right: HUNG },
+  },
+};
+
 // ===== Gegenstände in der Hand (Handmitte bei 0, 0) =====
 
 const HELD = {
@@ -505,7 +550,7 @@ function drawArm(a, watch, holds) {
 
 function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip = false, talk = false, hold, marks = [] } = {}) {
   const f = FIGURES[id];
-  const p = f && POSES[pose] && { ...STANCES[(f.stance + (view === 'front' ? 0 : view === 'back' ? 2 : talk ? 3 : 1)) % 4], ...POSES[pose] };
+  const p = f && POSES[pose] && { ...STANCES[(f.stance + (view === 'front' ? 0 : view === 'back' ? 2 : talk ? 3 : 1)) % 4], ...POSES[pose], ...MANNERS[id]?.[pose === 'stand' ? `stand/${talk ? 'talk' : view}` : pose] };
   if (!p || (hold && !HELD[hold]) || marks.some(m => !MARKS[m])) throw new Error(`Unbekannte Figur, Pose oder Gegenstand: ${id}/${pose}/${hold}`);
   // Der Körper zittert unabhängig vom Gesicht
   const own = hash(`${id}${pose}${view}`);
@@ -528,7 +573,7 @@ function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip
 
   // Die Schlaufe eines Arms hinter dem Rücken fällt jedes Mal anders aus
   const loops = Object.values(REST);
-  const loop = (a, i) => (!a || a.hand ? a : a.mirrored ? flipArm(loops[Math.floor((vary(62 + i) + 1) * 1.99)]) : loops[Math.floor((vary(62 + i) + 1) * 1.99)]);
+  const loop = (a, i) => (!a || a.hand || a.fixed ? a : a.mirrored ? flipArm(loops[Math.floor((vary(62 + i) + 1) * 1.99)]) : loops[Math.floor((vary(62 + i) + 1) * 1.99)]);
   const spread = a => ({ ...a, line: a.line.map(([x, y], i) => [x + Math.sign(x) * w * (i === a.line.length - 1 && a.front ? 0.3 : 0.8), y]) });
   const [left, right] = [p.left, p.right].map(loop).map(a => a && spread(a));
   const arms = [left, right].filter(Boolean);
@@ -552,12 +597,13 @@ function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip
   // Hinter dem Tisch oder unter verschränkten Armen ist nur ein Teil des Umrisses zu sehen
   const half = torso.length >> 1;
   const behindHands = side => side.filter(q => q[1] < -60).map(([x, y, c]) => [x, Math.min(y, -70), c]);
-  const outlineOf = () => (p.desk ? stroke(behindHands(torso.slice(0, half))) + stroke(behindHands(torso.slice(half))) : stroke(p.folded ? torso.filter(q => q[1] > -98).map(([x, y, c]) => [x, Math.max(y, -82), c]) : torso));
+  const outlineOf = () => (p.desk && !p.upright ? stroke(behindHands(torso.slice(0, half))) + stroke(behindHands(torso.slice(half))) : stroke(p.folded || p.upright ? torso.filter(q => q[1] > -98).map(([x, y, c]) => [x, Math.max(y, -82), c]) : torso));
   const table = p.desk ? DESKS[p.desk]() : '';
+  const raised = markup => (p.upright ? place(0, -12, markup) : markup); // im Stehen liegt das Buch höher
   const upper = behind + fill([...torso, ...neckline]) + outlineOf() + belt + neck + (view === 'side' && !f.soft ? place(4, 0, f.body(view, pose)) : f.body(view, pose)) + head
-    + (p.desk === 'book' ? table + item + inFront : inFront.length && p.desk ? table + inFront : item + inFront) + folded;
+    + (p.desk === 'book' ? raised(table + item) + inFront : inFront.length && p.desk ? table + inFront : item + inFront) + folded;
 
-  const legs = (p.desk ? [] : view === 'side' && !POSES[pose].legs ? (vary(74) > 0 ? TURNED : STEPPING) : p.legs).map(([points, dir, angle = 0], foot) => {
+  const legs = (p.desk && !p.upright ? [] : view === 'side' && !POSES[pose].legs ? (vary(74) > 0 ? TURNED : STEPPING) : p.legs).map(([points, dir, angle = 0], foot) => {
     const sway = t => (angle ? 0 : vary(30 + foot) * 3.5 * t + vary(33 + foot) * 2.2 * Math.sin(t * 3.1));
     const line = points.map(([x, t]) => [x + Math.sign(x) * (angle ? 0 : w * 0.4) + sway(t), hemY - 3 + t * (legHeight - lift + 3)]);
     return stroke(line, 3.3) + shoe(line[line.length - 1], dir, angle, f.heels, foot);
@@ -568,7 +614,7 @@ function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip
 
 const svg = (label, viewBox, markup) => `<svg class="figure" style="overflow:visible" viewBox="${viewBox}" role="img" aria-label="${label}">${markup}</svg>`;
 const figureSvg = (id, options = {}) => svg(FIGURES[id]?.name, '-80 -206 160 212', figureMarkup(id, options));
-const headSvg = (id, options = {}) => svg(FIGURES[id]?.name, '-52 -54 104 94', headMarkup(id, options));
+const headSvg = (id, options = {}) => svg(FIGURES[id]?.name, `${options.view === 'side' ? -55 : -52} -54 104 94`, headMarkup(id, options));
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = { FIGURES, POSES, FACES, HELD, MARKS, figureMarkup, headMarkup, figureSvg, headSvg };
