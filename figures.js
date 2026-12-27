@@ -164,7 +164,7 @@ function faceMarkup(mood, view, talk, { soft, moustache, glasses, nose }) {
     const tilted = Boolean(open);
     const lift = glasses ? 6 : 0;
     const outline = !tilted ? moustache ? HEADS.shaded : HEADS.side(nose, f.lips) : HEADS.talk;
-    const at = tilted ? (glasses ? [[15, -11], [2, -6]] : moustache ? [[18.5, -15], [3, -9.5]] : arc ? [[18.5, -12], [5, -7.5]] : [[20.5, -12], [5, -6]]) : glasses ? [[21, -5], [8, -5]] : moustache ? [[17, -12.5], [3, -6]] : [[22.5, -11.5], [7, -6]];
+    const at = tilted ? (glasses ? [[15, -11], [2, -6]] : moustache ? [[18.5, -15], [3, -9.5]] : arc ? [[18.5, -12], [5, -7.5]] : [[20.5, -12], [5, -6]]) : glasses ? [[21, -5], [8, -5]] : moustache ? [[17, -12.5], [3, -6]] : arc ? [[18.5, -10], [4, -5]] : [[22.5, -11.5], [7, -6]];
     let out = fill(outline) + stroke(outline, PEN, !moustache || tilted) + at.map(([x, y]) => draw(x, y, 28)).join('');
     if (f.brow) out += at.map(([x, y], i) => stroke(i ? [[x - (glasses ? 8 : 5), y + f.brow[0] + 5 - lift], [x + (glasses ? 1 : 4), y + f.brow[1] + 3 - lift]] : [[x - (glasses ? 4 : 7), y + f.brow[1] + 4 - lift], [x + (glasses ? 2.5 : -1.5), y + (f.brow[0] + f.brow[1]) / 2 + 5 - lift]], 2.6)).join('');
     return out;
@@ -257,11 +257,14 @@ const FIGURES = {
     name: 'ゲーネンさん', latin: 'Geenen', nose: [37, 1], stance: 2, build: 'man', wide: 5, moustache: true,
     hair: {
       front: (open, mood) => ['', sideburns(-1) + sideburns(1) + brush(-18, 14, t => 8 - 3 * Math.abs(t - 0.5), t => 14 - mood.bend * 0.4 + mood.bend * 4 * (t - 0.5) ** 2 + (mood.wave || 0) * Math.sin(t * 12.6))],
-      side:  (open, mood) => ['', ticks([[[-33.5, -10], [-39, -13]], [[-34, -2], [-41, -2]], [[-33.5, 7], [-38, 10]]]) + brush(open ? 9 : 13, open ? 24 : 34, () => (open ? 4.6 : 7), t => (open ? 9.8 - 10 * t : 15 - t) + Math.max(-5, mood.bend) * 1.1 * (0.5 - t))],
+      side:  (open, mood) => ['', ticks([[[-33.5, -10], [-39, -13]], [[-34, -2], [-41, -2]], [[-33.5, 7], [-38, 10]]]) + (open
+        ? black([[11, 9], [12, 3.5], [14.5, 4.5], [16, 0.5], [18.5, 2], [20.5, -2.5], [23, -1], [25.5, -5], [28.5, -3.5], [28, 0], [20, 6], [13, 11]])
+        : brush(13, 34, () => 7, t => 15 - t + Math.max(-5, mood.bend) * 1.1 * (0.5 - t)))],
       back:  () => ['', sideburns(-1) + sideburns(1)],
     },
     // Sakko mit Revers
     body: view => (view === 'back' ? '' : tie() + lines([[[-9, -117], [-13, -103], [-4, -85]], [[9, -117], [14, -102], [5, -84]]], 2.9) + dotAt(3, -66)),
+    under: () => dotAt(3, -66),
   },
   maehner: {
     name: 'メーナーさん', latin: 'Mähner', nose: [39, 1], stance: 3, build: 'man', wide: 5, tall: true,
