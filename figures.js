@@ -97,8 +97,10 @@ function stroke(points, width = PEN, closed = false) {
       const l = Math.hypot(bx - ax, by - ay) || 1;
       const [nx, ny] = [-(by - ay) / l, (bx - ax) / l];
       const fade = Math.min(1, i / 4, (last - i) / 4);
-      const shift = (noise(seed + n, i / 13) + noise(seed + n + 20, i / 4.5) * (0.34 + vary(75) * 0.2)) * (0.95 + vary(76) * 0.35) * Math.min(1, width / PEN) * fade;
-      const w = width / 2 * (press + noise(seed + n + 50, i / 10) * 0.17 + noise(seed + n + 90, i / 4) * 0.05 + ends[0] * Math.max(0, 1 - i / 5) + ends[1] * Math.max(0, 1 - (last - i) / 5));
+      // Kurzes Zittern kommt in Schüben, dazwischen läuft der Strich ruhig
+      const burst = Math.min(0.7, Math.max(0.12, noise(seed + n + 130, i / 9) * 1.4));
+      const shift = (noise(seed + n, i / 13) * 0.6 + noise(seed + n + 20, i / 2.7) * burst * (0.75 + vary(75) * 0.2)) * (0.95 + vary(76) * 0.35) * Math.min(1, width / PEN) * fade;
+      const w = width / 2 * (press + noise(seed + n + 50, i / 10) * 0.17 + noise(seed + n + 90, i / 3) * 0.1 + ends[0] * Math.max(0, 1 - i / 5) + ends[1] * Math.max(0, 1 - (last - i) / 5));
       left.push([x + nx * (shift + w), y + ny * (shift + w)]);
       right.unshift([x + nx * (shift - w), y + ny * (shift - w)]);
       if (i === 0 || i === last) caps += `M${num(x - w)} ${num(y)}a${num(w)} ${num(w)} 0 1 0 ${num(2 * w)} 0a${num(w)} ${num(w)} 0 1 0 ${num(-2 * w)} 0Z`;
@@ -249,7 +251,7 @@ const FIGURES = {
       front: () => [black([[0, -41], [-19, -38], [-33, -23], [-37, -2], [-38, 15], [-41, 25], [-36, 29], [-30, 26, 1], [-24, 31], [-17, 25], [0, 10], [16, 23], [21, 29], [27, 25, 1], [34, 31], [39, 25], [38, 12], [36, -4], [32, -24], [18, -38]]),
         black([[-25, 4, 1], [-28, -14], [-20, -32], [0, -38], [20, -32], [28, -14], [25, 4, 1], [22, -11], [9, -28, 1], [-2, -21], [-18, -14]]) + clip(18, -28, 34)],
       // Gedreht: Pony vom Scheitel nach vorn, die Seite hinter das Ohr gestrichen, im Nacken ungleiche Spitzen
-      side:  () => ['', black([[24, -17, 1], [23, -26], [14, -37], [0, -42], [-17, -39], [-31, -29], [-38, -13], [-39, 4], [-40, 16], [-45, 25], [-41, 29], [-35, 26, 1], [-31, 33], [-25, 28, 1], [-20, 32], [-15, 24], [-14, 14, 1], [-15, 8], [-18, 0], [-14.5, -7.5, 1], [-5, -10, 1], [-3, -15], [1, -14, 1], [7, -28, 1], [11, -21], [15, -19, 1], [18, -20]]) + clip(10, -32, 24) + stroke([[-11, -4], [-15, -6], [-18, 0], [-15, 8], [-11, 6]], 3)],
+      side:  () => ['', black([[24, -17, 1], [23, -26], [14, -37], [0, -42], [-17, -39], [-31, -29], [-38, -13], [-39, 4], [-40, 16], [-45, 25], [-41, 29], [-35, 26, 1], [-31, 33], [-25, 28, 1], [-20, 32], [-15, 24], [-14, 14, 1], [-15, 8], [-18, 0], [-14.5, -7.5, 1], [-5, -12], [2, -19], [7, -28, 1], [11, -22], [18, -19]]) + clip(10, -32, 24) + shape([[-12, -6], [-16, -5], [-17.5, 0], [-15.5, 6], [-12, 7], [-9.5, 3], [-9, -3]], 2.4)],
       back:  () => ['', black([[0, -41], [-19, -38], [-33, -23], [-37, -2], [-38, 14], [-41, 25], [-35, 30], [-27, 27, 1], [-19, 33], [-9, 32], [-4, 29, 1], [5, 34], [16, 33], [21, 28, 1], [29, 32], [38, 28], [39, 13], [36, -4], [32, -24], [18, -38]]) + clip(-19, -25, -32)],
     },
     // Runder Kragen
@@ -303,7 +305,7 @@ const FIGURES = {
     },
     // Strickjacke mit Knöpfen; under: was unter verschränkten Armen hervorschaut
     under: () => stroke([[0, -77], [-1, -60]], 2.9) + dotAt(6, -70),
-    body: (view, pose) => (view === 'back' ? '' : POSES[pose].folded ? lines([[[-9, -118], [-2, -97], [-1.5, -90]], [[9, -118], [0, -97]]], 2.9) : lines([[[-9, -118], [-2, -97], [-1, -60]], [[9, -118], [0, -97]]], 2.9) + dotAt(5, -86) + dotAt(6, -74)),
+    body: (view, pose) => (view === 'back' ? '' : POSES[pose].folded || pose === 'read' ? lines([[[-9, -118], [-2, -97], [-1.5, -90]], [[9, -118], [0, -97]]], 2.9) : lines([[[-9, -118], [-2, -97], [-1, -60]], [[9, -118], [0, -97]]], 2.9) + dotAt(5, -86) + dotAt(6, -74)),
   },
 };
 
@@ -444,9 +446,9 @@ const MANNERS = {
     'stand/side': { left: flipArm(HUNG), right: flipArm(REST.sharp) },
     'stand/back': { left: REST.close, right: HUNG },
   },
-  // federnd, das vordere Knie hoch
+  // federnd, mit großen Schritten
   maehner: {
-    walk: { left: arm([[-13, -112], [-27, -103], [-42, -108]], 'fist', 205), right: arm([[14, -113], [25, -98], [34, -82]], 'fist', 60), tilt: -3, at: [1, 0], legs: [[[[-8, 0], [-12, 0.5], [-17, 1]], 1], [[[9, 0], [27, 0.3, 1], [27, 0.76]], 1, 6]] },
+    walk: { left: arm([[-13, -112], [-27, -103], [-42, -108]], 'fist', 205), right: arm([[14, -113], [25, -98], [34, -82]], 'fist', 60), tilt: -3, at: [1, 0], legs: [[[[-8, 0], [-11, 0.5], [-23, 0.9]], 1, 30], [[[9, 0], [25, 0.4], [31, 0.9]], 1, -20]] },
     read: { upright: true, tilt: -3, nod: 7, at: [1, 0], legs: STANCES[2].legs },
     'stand/front': { left: flipArm(HUNG), right: HUNG },
     'stand/talk': { left: REST.close, right: arm([[14, -112], [26, -100], [40, -97]], 'open', -8) },
