@@ -132,7 +132,7 @@ const FACES = {
   surprised: { bend: 2, eyes: 'dot', brow: [-12, -13], open: 'round' },
   sad:       { bend: 6, eyes: 'dot', brow: [-9, -14], mouth: [[-7, 18], [-1, 13], [7, 17]], lips: [[22, 12], [18, 13], [16, 17]] },
   angry:     { bend: 4, eyes: 'dot', brow: [-15, -9], mouth: [[-8, 17], [0, 13], [8, 17]], lips: [[22, 12], [18, 13], [16, 17]] },
-  worried:   { bend: 2, wave: 2.2, eyes: 'dot', brow: [-10, -14], mouth: [[-11, 15], [-7, 12], [-2, 16], [3, 12], [7, 16], [11, 13]], lips: [[22, 12], [19, 10], [16, 14], [13, 11]] },
+  worried:   { bend: 2, wave: 2.2, eyes: 'dot', brow: [-10, -14], mouth: [[-11, 15], [-7, 12], [-2, 16], [3, 12], [7, 16], [11, 13]], lips: [[22, 12], [18, 12.5], [14, 15]] },
   sleepy:    { bend: 2, eyes: 'down', mouth: [[-5, 14], [0, 15], [6, 14]], lips: [[22, 13], [17, 14]] },
 };
 
@@ -289,7 +289,7 @@ const FIGURES = {
 function dotAt(x, y) { return `<circle cx="${x}" cy="${y}" r="1.9" fill="${INK}"/>`; }
 function clip(x, y, angle) { return place(x, y, fill([[-6, -2, 1], [-1, -2.8], [6, -1.6, 1], [6.4, 1.8, 1], [0, 2.6], [-5.6, 2.2, 1]]), angle + vary(60) * 9); }
 // Helle Lücken zwischen den Schraffen in schwarzem Haar
-function flecks(list) { return list.map(([x, y, a], i) => place(x + random(drawing, i) * 2.2, y + random(drawing, i + 5), `<path d="M${num(-3 + random(drawing, i + 9) * 2)} 0L4 .6" stroke="${PAPER}" stroke-width="${num(1.6 + random(drawing, i + 13) * 0.5)}" stroke-linecap="round"/>`, a + random(drawing, i + 17) * 14)).join(''); }
+function flecks(list) { return list.map(([x, y, a], i) => place(x + random(drawing, i) * 2.2, y + random(drawing, i + 5) * 0.4, `<path d="M${num(-2 + random(drawing, i + 9))} 0L2.6 .4" stroke="${PAPER}" stroke-width="${num(1.6 + random(drawing, i + 13) * 0.5)}" stroke-linecap="round"/>`, a + random(drawing, i + 17) * 10)).join(''); }
 function sideburns(dir) { return ticks([[[dir * 33, -9], [dir * 38, -12]], [[dir * 34, -1], [dir * 41, -1 - dir]], [[dir * 32, 7], [dir * 36, 9]]]); }
 
 // Eckige Brille um die Augen
@@ -375,7 +375,7 @@ const POSES = {
   shrug: { left: { ...flipArm(SHRUG), line: [[-12, -112], [-20, -101], [-27, -99, 1], [-47, -108]] }, right: SHRUG, tilt: -2, nod: -7, at: [-3, 1], cut: 0 },
   hold:  { left: REST.round, right: HOLD, tilt: -2, nod: -4, at: [-2, 0], cut: 2 },
   carry: { left: REST.close, right: HANG, tilt: 2, nod: 5, at: [1, 0], cut: 1 },
-  think: { left: REST.close, right: { ...arm([[24, -116], [35, -108], [42, -94], [40, -78, 1], [28, -96], [17, -117]], 'ball', -120), front: true }, tilt: 2, nod: 8, at: [1, -2], cut: 1 },
+  think: { left: REST.close, right: { ...arm([[24, -116], [35, -108], [42, -94], [39, -80], [35, -84], [27, -98], [17, -117]], 'ball', -120), front: true }, tilt: 2, nod: 8, at: [1, -2], cut: 1 },
   cross: { left: null, right: null, folded: true, tilt: -2, nod: -5, at: [-1, 0], cut: 2 },
   point: { left: REST.low, right: arm([[13, -108], [26, -103], [46, -112]], 'point', -18), tilt: 2, nod: 0, at: [2, 0], cut: 2 },
   phone: { left: REST.sharp, right: arm([[14, -112], [36, -93], [50, -98], [47, -136]], 'ball', -112), tilt: -3, nod: 7, at: [2, 0], cut: 1 },
