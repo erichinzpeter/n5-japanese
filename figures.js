@@ -166,7 +166,7 @@ function faceMarkup(mood, view, talk, { soft, moustache, glasses, nose }) {
     const tilted = Boolean(open);
     const lift = glasses ? 6 : 0;
     const outline = !tilted ? moustache ? HEADS.shaded : HEADS.side(nose, f.lips) : moustache ? HEADS.bearded : HEADS.talk;
-    const at = tilted ? (glasses ? [[15, -11], [2, -6]] : moustache ? [[17, -12.5], [3, -6]] : arc ? [[18.5, -12], [5, -7.5]] : [[20.5, -12], [5, -6]]) : glasses ? [[21, -5], [8, -5]] : moustache ? [[17, -12.5], [3, -6]] : arc ? [[18.5, -10], [4, -5]] : [[21, -10.5], [6, -5.5]];
+    const at = tilted ? (glasses ? [[14.2, -10.7], [2, -6]] : moustache ? [[17, -12.5], [3, -6]] : arc ? [[18.5, -12], [5, -7.5]] : [[20.5, -12], [5, -6]]) : glasses ? [[21, -5], [8, -5]] : moustache ? [[17, -12.5], [3, -6]] : arc ? [[18.5, -10], [4, -5]] : [[21, -10.5], [6, -5.5]];
     let out = fill(outline) + stroke(outline, PEN, !moustache) + at.map(([x, y]) => draw(x, y, 28)).join('');
     if (f.brow) out += at.map(([x, y], i) => stroke(i ? [[x - (glasses ? 8 : 5), y + f.brow[0] + 5 - lift], [x + (glasses ? 1 : 4), y + f.brow[1] + 3 - lift]] : [[x - (glasses ? 4 : 7), y + f.brow[1] + 4 - lift], [x + (glasses ? 2.5 : -1.5), y + (f.brow[0] + f.brow[1]) / 2 + 5 - lift]], 2.6)).join('');
     return out;
@@ -180,7 +180,7 @@ function faceMarkup(mood, view, talk, { soft, moustache, glasses, nose }) {
   const finish = features => skull + (turned ? place(8.6, 0, features, 0, 0.72, 1) : features);
   let out = draw(-gap, low - 4, 10) + draw(gap, low - 5, 10);
   const reach = soft ? 3.5 : 6;
-  if (f.brow) out += stroke([[-gap - reach, f.brow[0] - 1 + low - raise], [-gap + 5, f.brow[1] - 1 + low - raise]], 2.6) + stroke([[gap + (turned ? 1.5 : reach), f.brow[0] - (turned ? -1 : 2) + low - raise], [gap - 5, f.brow[1] - 1 + low - raise]], 2.6);
+  if (f.brow) out += stroke([[-gap - (turned ? 1 : reach), f.brow[0] - (turned ? -0.5 : 1) + low - raise], [-gap + 5, f.brow[1] - 1 + low - raise]], 2.6) + stroke([[gap + (turned ? 1.5 : reach), f.brow[0] - (turned ? -1 : 2) + low - raise], [gap - 5, f.brow[1] - 1 + low - raise]], 2.6);
   if (open === 'round') return finish(out + shape(oval(0, moustache ? 23 : 15, moustache ? 4 : 5, moustache ? 4 : 6), 2.7));
   if (open) {
     const smile = moustache ? [[-10, 15, 1], [0, 16], [11, 15, 1], [8, 23], [1, 26], [-6, 23]] : [[-10, 8, 1], [0, 10], [11, 8, 1], [8, 17], [1, 21], [-7, 17]];
@@ -247,10 +247,11 @@ const FIGURES = {
     name: 'マリコさん', latin: 'Mariko', nose: [36, -1], stance: 1, build: 'dress', soft: true, heels: true,
     hair: {
       front: () => [black([[0, -41], [-19, -38], [-33, -23], [-37, -2], [-37, 17], [-30, 27], [-19, 25], [0, 10], [19, 25], [30, 27], [37, 16], [36, -4], [32, -24], [18, -38]]),
-        black([[-25, 4, 1], [-28, -14], [-20, -32], [0, -38], [20, -32], [28, -14], [25, 4, 1], [22, -11], [9, -28, 1], [-2, -21], [-18, -14]]) + clip(18, -28, 34)],
-      // Gedreht: Das Haar läuft über der Stirn aus und fällt nur hinten, die Gesichtslinie bleibt vorn frei
-      side:  () => ['', black([[25.8, -8.5, 1], [25, -21], [17, -35], [2, -42], [-14, -40], [-29, -29], [-37, -9], [-38, 12], [-35, 27], [-23, 31.5], [-10, 30], [-2, 28, 1], [-6, 22], [-9, 10], [-8, -4], [-3, -16], [3, -25, 1], [12, -20.5], [20, -16]]) + clip(9, -32.5, 24)],
-      back:  () => ['', black([[0, -41], [-19, -38], [-33, -23], [-37, -2], [-37, 17], [-34, 29], [-26, 25, 1], [-19, 32], [-12, 27, 1], [-3, 33], [4, 27, 1], [13, 32], [19, 26, 1], [29, 30], [37, 16], [36, -4], [32, -24], [18, -38]]) + clip(-19, -25, -32)],
+        black([[-25, 4, 1], [-28, -14], [-20, -32], [0, -38], [20, -32], [28, -14], [25, 4, 1], [22, -11], [9, -28, 1], [-2, -21], [-18, -14]]) + clip(18, -28, 34) + flecks([[-14, -33, 148, 10], [-27, -20, 116, 11]])],
+      // Gedreht: Pony mit Strähnen, vor der Wange eine Spitze, hinten rund; Kiefer und Hals bleiben frei
+      side:  () => ['', black([[26, -11, 1], [26, -23], [17, -36], [2, -42], [-14, -40], [-29, -30], [-37, -13], [-39, 6], [-38, 21], [-31, 29], [-22, 29], [-17, 24, 1], [-13, 25], [-6, 21], [-1, 13, 1], [-6, 6], [-7, -4], [-3, -14], [6, -27, 1], [10, -21], [16, -17, 1], [16.5, -20, 1], [21, -16]])
+        + clip(11, -32, 26) + flecks([[-7, -30, 142, 12], [-21, -17, 115, 13], [-29, 1, 96, 12]])],
+      back:  () => ['', black([[0, -41], [-19, -38], [-33, -23], [-37, -2], [-37, 17], [-34, 29], [-26, 25, 1], [-19, 32], [-12, 27, 1], [-3, 33], [4, 27, 1], [13, 32], [19, 26, 1], [29, 30], [37, 16], [36, -4], [32, -24], [18, -38]]) + clip(-19, -25, -32) + flecks([[15, -32, 32, 10], [27, -18, 66, 11], [-30, 2, 92, 10]])],
     },
     // Runder Kragen
     body: view => (view === 'back' ? stroke([[-8, -117], [0, -114], [8, -117]], 2.7) : lines([[[-9, -118], [-10, -110], [-1, -109], [0, -116]], [[0, -116], [2, -109], [11, -110], [9, -118]]], 2.7)),
