@@ -62,7 +62,7 @@ function sample(points, closed = false) {
   return runs.map(r => {
     const ring = loop && runs.length === 1;
     const last = r.length - 1;
-    const passes = r.length > 40 ? 16 + vary(77) * 8 : 3;
+    const passes = r.length > 40 ? 12 + vary(77) * 9 : 3;
     for (let pass = 0; pass < passes; pass++) {
       r = r.map((q, i) => {
         if (!ring && (i === 0 || i === last)) return q;
@@ -86,12 +86,8 @@ function stroke(points, width = PEN, closed = false) {
   let caps = '';
   const seed = points[0][0] * 0.37 + points[0][1] * 0.73 + points.length + drawing;
   const press = weight + random(seed, 9) * (width < 2 ? 0 : 0.05);
-  // Strichenden: auslaufend (−), rund oder mit Tintenpunkt (+); manche auslaufenden Enden haken leicht ab
-  const long = Math.hypot(...[0, 1].map(d => Math.max(...points.map(q => q[d])) - Math.min(...points.map(q => q[d])))) > 22;
-  const ends = [random(seed, 7), random(seed, 8)].map(v => (closed ? 0 : width > PEN ? v * 0.2 - 0.16 : v < -0.2 ? (long ? -0.55 : -0.4) : v * 0.22 - 0.1));
-  const hooks = [random(seed, 27), random(seed, 28)].map((v, i) => (long && ends[i] < -0.5 ? v * 1.5 : 0));
-  const runs = sample(points, closed);
-  runs.forEach((run, n) => {
+  const ends = [random(seed, 7), random(seed, 8)].map(v => (closed ? 0 : v * 0.2 - 0.16));
+  sample(points, closed).forEach((run, n) => {
     const left = [];
     const right = [];
     const last = run.length - 1;
@@ -101,15 +97,11 @@ function stroke(points, width = PEN, closed = false) {
       const l = Math.hypot(bx - ax, by - ay) || 1;
       const [nx, ny] = [-(by - ay) / l, (bx - ax) / l];
       const fade = Math.min(1, i / 4, (last - i) / 4);
-      // Nur die äußeren Enden laufen aus, nicht die Ecken dazwischen
-      const reach = Math.min(6, last / 2.5);
-      const head = n === 0 ? Math.max(0, 1 - i / reach) : 0;
-      const tail = n === runs.length - 1 ? Math.max(0, 1 - (last - i) / reach) : 0;
-      const shift = (noise(seed + n, i / 13) + noise(seed + n + 20, i / 4.5) * (0.34 + vary(75) * 0.2)) * (0.95 + vary(76) * 0.35) * Math.min(1, width / PEN) * fade + hooks[0] * head * head + hooks[1] * tail * tail;
-      const w = width / 2 * (press + noise(seed + n + 50, i / 12) * 0.21 + noise(seed + n + 90, i / 4) * 0.05 + head * ends[0] + tail * ends[1]);
+      const shift = (noise(seed + n, i / 13) + noise(seed + n + 20, i / 4.5) * (0.34 + vary(75) * 0.2)) * (0.95 + vary(76) * 0.35) * Math.min(1, width / PEN) * fade;
+      const w = width / 2 * (press + noise(seed + n + 50, i / 10) * 0.17 + noise(seed + n + 90, i / 4) * 0.05 + ends[0] * Math.max(0, 1 - i / 5) + ends[1] * Math.max(0, 1 - (last - i) / 5));
       left.push([x + nx * (shift + w), y + ny * (shift + w)]);
       right.unshift([x + nx * (shift - w), y + ny * (shift - w)]);
-      if (i === 0 || i === last) caps += `M${num(x + nx * shift - w)} ${num(y + ny * shift)}a${num(w)} ${num(w)} 0 1 0 ${num(2 * w)} 0a${num(w)} ${num(w)} 0 1 0 ${num(-2 * w)} 0Z`;
+      if (i === 0 || i === last) caps += `M${num(x - w)} ${num(y)}a${num(w)} ${num(w)} 0 1 0 ${num(2 * w)} 0a${num(w)} ${num(w)} 0 1 0 ${num(-2 * w)} 0Z`;
     });
     strips += poly([...left, ...right]) + 'Z';
   });
@@ -249,7 +241,7 @@ const FIGURES = {
     hair: {
       front: () => ['', ticks([[[-13, -32], [-17, -39]], [[-5, -34], [-7, -42]], [[4, -34], [4, -42], [10, -45], [14, -40]]])],
       side:  () => ['', ticks([[[-13, -32], [-18, -39]], [[-20, -27], [-27, -33]], [[-26, -20], [-34, -24]], [[8, -33], [9, -41], [15, -43], [18, -38]]])],
-      back:  () => ['', ticks([[[13, -32], [17, -39]], [[5, -34], [7, -42]], [[-4, -34], [-4, -42], [-10, -45], [-14, -40]]])],
+      back:  () => ['', ticks([[[13, -32], [17, -39]], [[5, -34], [7, -42]], [[-4, -34], [-4, -42], [-10, -45], [-14, -40]], [[-6, 24], [-7, 29]], [[1, 25], [1, 30]], [[8, 24], [9, 29]]])],
     },
     body: (view, pose) => (view === 'back' ? '' : pose === 'run' ? flyingTie() : pose === 'bow' ? bowedTie() : tie()),
   },
@@ -259,7 +251,7 @@ const FIGURES = {
       front: () => [black([[0, -41], [-19, -38], [-33, -23], [-37, -2], [-37, 17], [-30, 27], [-19, 25], [0, 10], [19, 25], [30, 27], [37, 16], [36, -4], [32, -24], [18, -38]]),
         black([[-25, 4, 1], [-28, -14], [-20, -32], [0, -38], [20, -32], [28, -14], [25, 4, 1], [22, -11], [9, -28, 1], [-2, -21], [-18, -14]]) + clip(18, -28, 34)],
       // Gedreht: hinten die volle Masse, vorn rahmt ein schmaler Streifen das Gesicht
-      side:  () => ['', black([[14, 29.5, 1], [25, 28.5], [33, 24], [36, 13], [35, -3], [33, -19], [26, -34], [9, -42], [-12, -40], [-28, -29], [-36, -9], [-38, 12], [-34, 26], [-22, 30], [-10, 25, 1], [-13, 13], [-13, -1], [-8, -13], [2, -21], [13, -28, 1], [20.5, -18], [24, -6], [23, 7], [18.5, 20]]) + clip(20, -30, 42)],
+      side:  () => ['', black([[15.5, 28.5, 1], [25, 28], [33, 24], [36, 13], [35, -3], [33, -19], [26, -34], [9, -42], [-12, -40], [-28, -29], [-36, -9], [-38, 12], [-34, 26], [-22, 30], [-10, 25, 1], [-13, 13], [-13, -1], [-8, -13], [2, -21], [13, -28, 1], [20.5, -18], [24, -6], [23.5, 7], [19.5, 19]]) + clip(20, -30, 42)],
       back:  () => ['', black([[0, -41], [-19, -38], [-33, -23], [-37, -2], [-37, 17], [-34, 29], [-26, 25, 1], [-19, 32], [-12, 27, 1], [-3, 33], [4, 27, 1], [13, 32], [19, 26, 1], [29, 30], [37, 16], [36, -4], [32, -24], [18, -38]]) + clip(-19, -25, -32)],
     },
     // Runder Kragen
@@ -270,7 +262,7 @@ const FIGURES = {
     hair: {
       front: (open, mood) => ['', sideburns(-1) + sideburns(1) + brush(-18, 14, t => 8 - 3 * Math.abs(t - 0.5), t => 14 - mood.bend * 0.4 + mood.bend * 4 * (t - 0.5) ** 2 + (mood.wave || 0) * Math.sin(t * 12.6))],
       side:  (open, mood) => ['', ticks([[[-33.5, -10], [-39, -13]], [[-34, -2], [-41, -2]], [[-33.5, 7], [-38, 10]]]) + brush(open ? 11 : 13, open ? 29 : 34, () => (open ? 6 : 7), t => (open ? 15 - 3 * t : 15 - t) + Math.max(-5, mood.bend) * 1.1 * (0.5 - t))],
-      back:  () => ['', sideburns(-1) + sideburns(1)],
+      back:  () => ['', sideburns(-1) + sideburns(1) + ticks([[[-13, 19], [-14, 24]], [[-3, 22], [-3, 28]], [[5, 21], [6, 27]], [[14, 18], [16, 23]]])],
     },
     // Sakko mit Revers
     body: view => (view === 'back' ? '' : tie() + lines([[[-9, -117], [-13, -103], [-4, -85]], [[9, -117], [14, -102], [5, -84]]], 2.9) + dotAt(3, -66)),
@@ -397,7 +389,7 @@ const CUTS = {
     [[-13, -107], [-17, -86], [-20, -62], [-15, -55], [3, -55], [17, -57], [20, -63], [18, -88], [13, -113]],
     [[-15, -108], [-20, -84], [-24, -62], [-20, -58], [0, -56], [16, -52], [22, -56], [20, -76], [14, -110]],
     // gebeugt: gerader Rücken, der Saum bleibt waagerecht
-    [[-13, -114], [-17, -96], [-18, -74], [-17, -51], [-12, -45], [0, -54], [12, -63], [17, -68], [17, -80], [16, -96], [14, -111]],
+    [[-11, -115], [-14, -96], [-16, -74], [-16, -51], [-12, -45], [0, -54], [12, -63], [17, -68], [16, -80], [14, -96], [12, -112]],
   ],
   dress: [
     [[-11, -112], [-14, -90], [-18, -56], [-14, -49], [4, -47], [21, -50], [28, -56], [22, -74], [12, -98], [10, -112]],
@@ -421,7 +413,7 @@ const POSES = {
   think: { left: null, right: null, folded: true, tilt: 2, nod: 11, at: [2, 0], cut: 1 },
   cross: { left: null, right: null, folded: true, tilt: -2, nod: -5, at: [-1, 0], cut: 2 },
   point: { left: REST.low, right: arm([[13, -108], [26, -103], [46, -111]], 'point', 14), tilt: 2, nod: 0, at: [2, 0], cut: 2 },
-  phone: { left: REST.sharp, right: arm([[14, -112], [39, -95], [61, -106], [52, -135]], 'ball', -112), tilt: -3, nod: 7, at: [2, 0], cut: 1 },
+  phone: { left: REST.sharp, right: arm([[14, -112], [41, -95], [65, -106], [57, -135]], 'ball', -112), tilt: -3, nod: 7, at: [2, 0], cut: 1 },
   walk:  { left: arm([[-13, -112], [-21, -96], [-33, -84]], 'fist', 135), right: arm([[13, -112], [19, -93], [34, -101]], 'fist', -30), tilt: 4, nod: 0, at: [2, 0], cut: 2, legs: [[[[-8, 0], [-14, 0.42], [-30, 0.76]], 1, 48], [[[9, 0], [16, 0.5], [20, 1]], 1]] },
   run:   { left: arm([[-13, -112], [-27, -100], [-40, -90]], 'fist', 140), right: arm([[13, -112], [28, -94], [44, -108]], 'fist', -44), tilt: 17, nod: -4, at: [3, 0], cut: 0, legs: [[[[-8, 0], [-20, 0.4], [-46, 0.42]], 1, 70], [[[9, 0], [27, 0.28], [34, 0.88]], 1, -14]] },
   // Aus der Hüfte, der Arm liegt am Körper an
