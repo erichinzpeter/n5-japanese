@@ -116,8 +116,8 @@ const HEADS = {
 };
 
 const eye = (x, y, tilt = 0) => place(x, y, `<path d="${poly(sample(oval(0, 0, 3.1, 4), true).flat())}Z" fill="${INK}"/>`, tilt);
-const arcUp = (x, y) => stroke([[x - 5.5, y + 2.5], [x - 1, y - 2.5], [x + 5, y + 2]], 2.7);
-const arcDown = (x, y) => stroke([[x - 5.5, y - 1.5], [x, y + 2.5], [x + 5.5, y - 1.5]], 2.7);
+const arcUp = (x, y) => stroke([[x - 5.5, y + 2.5], [x - 4, y - 1], [x - 0.5, y - 2.8], [x + 3.4, y - 1.2], [x + 5.2, y + 2.2]], 2.7);
+const arcDown = (x, y) => stroke([[x - 5.5, y - 1.5], [x - 3.6, y + 1.3], [x, y + 2.4], [x + 3.6, y + 1.2], [x + 5.5, y - 1.6]], 2.7);
 
 // eyes: dot | up | down; brow: [außen, innen] über dem Auge; mouth vorn / lips im Profil; open: Mund offen
 const FACES = {
@@ -139,13 +139,13 @@ function faceMarkup(mood, view, talk, { soft, moustache, glasses, nose }) {
   const open = talk ? f.open || 'talk' : f.open;
   const arc = { up: arcUp, down: arcDown }[f.eyes];
   // Hinter der Brille sind die Lidbögen schmaler
-  const draw = !arc ? eye : glasses ? (x, y) => place(x, y, arc(0, 0), 0, view === 'side' ? 0.55 : 0.75, 0.7) : arc;
+  const draw = !arc ? eye : glasses ? (x, y) => place(x, y, arc(0, 0), 0, view === 'side' ? 0.48 : 0.75, 0.65) : view === 'side' && !soft ? (x, y) => place(x, y, arc(0, 0), 0, 0.85, 0.95) : arc;
   const raise = glasses ? 4 : 0;
   if (view === 'side' && !soft) {
     const tilted = Boolean(open);
     const lift = glasses ? 6 : 0;
     const outline = !tilted ? HEADS[moustache ? 'shaded' : 'side'](nose, f.lips[0]) : moustache ? HEADS.bearded(nose) : HEADS.talk;
-    const at = tilted ? (glasses ? [[17, -10], [4, -5]] : moustache ? [[22, -11], [6, -7]] : [[22, -14], [7, -7]]) : glasses ? [[21, -5], [8, -5]] : [[24, -11], [10, -7]];
+    const at = tilted ? (glasses ? [[15, -11], [2, -6]] : moustache ? [[21, -11], [5, -7]] : arc ? [[19, -13], [6, -8]] : [[21, -14], [6, -7]]) : glasses ? [[21, -5], [8, -5]] : [[24, -11], [10, -7]];
     let out = fill(outline) + stroke(outline, PEN, true) + at.map(([x, y]) => draw(x, y, 28)).join('');
     if (f.brow) out += at.map(([x, y], i) => stroke(i ? [[x - 5, y + f.brow[0] + 5 - lift], [x + 4, y + f.brow[1] + 3 - lift]] : [[x - 7, y + f.brow[1] + 4 - lift], [x - 1.5, y + (f.brow[0] + f.brow[1]) / 2 + 5 - lift]], 2.6)).join('');
     if (!tilted && !moustache) out += stroke(f.lips, 2.8);
@@ -237,7 +237,7 @@ const FIGURES = {
       back:  () => ['', sideburns(-1) + sideburns(1) + ticks([[[-13, 19], [-14, 24]], [[-3, 22], [-3, 28]], [[5, 21], [6, 27]], [[14, 18], [16, 23]]])],
     },
     // Sakko mit Revers
-    body: view => (view === 'back' ? '' : tie() + lines([[[-9, -117], [-13, -103], [-4, -85]], [[9, -117], [14, -102], [4, -83], [4, -66]]], 2.9)),
+    body: (view, pose) => (view === 'back' ? '' : pose === 'think' ? stroke([[3, -84], [4, -66]], 2.9) : tie() + lines([[[-9, -117], [-13, -103], [-4, -85]], [[9, -117], [14, -102], [4, -83], [4, -66]]], 2.9)),
   },
   maehner: {
     name: 'メーナーさん', latin: 'Mähner', nose: [39, 1], stance: 3, build: 'man', wide: 5, tall: true,
@@ -267,7 +267,7 @@ const FIGURES = {
     name: '中山さん', latin: 'Nakayama', nose: [36, 1], stance: 1, build: 'man', wide: 7, glasses: true,
     hair: {
       front: () => ['', black([[-31, 1, 1], [-35, -13], [-27, -31], [-8, -39], [13, -37], [30, -24], [32, -1, 1], [28, -14], [23, -24], [6, -26], [-11, -30, 1], [-19, -23], [-28, -12]]) + flecks([[-6, -33, 60], [4, -32, 70], [13, -31, 62], [21, -27, 58]]) + specs([-11, 11], -4)],
-      side:  (open) => ['', black([[24, -25, 1], [10, -36], [-10, -38], [-28, -26], [-35, -6], [-31, 15, 1], [-23, 13], [-16, 3, 1], [-15, -10], [-8, -23], [8, -27]]) + flecks([[7, -30, 20], [-3, -31, 30], [-13, -28, 45], [-22, -20, 60]]) + (open ? specs([4, 17], -5, -5) : specs([8, 21], -5)) + stroke(open ? [[-2, -5], [-14, -2]] : [[0, -5], [-13, -3]], 2.4)],
+      side:  (open) => ['', black([[24, -25, 1], [10, -36], [-10, -38], [-28, -26], [-35, -6], [-31, 15, 1], [-23, 13], [-16, 3, 1], [-15, -10], [-8, -23], [8, -27]]) + flecks([[7, -30, 20], [-3, -31, 30], [-13, -28, 45], [-22, -20, 60]]) + (open ? specs([2, 15], -6, -5) : specs([8, 21], -5)) + stroke(open ? [[-2, -5], [-14, -2]] : [[0, -5], [-13, -3]], 2.4)],
       back:  () => ['', black([[0, -39], [-18, -36], [-31, -23], [-35, -5], [-31, 13], [-19, 19], [0, 17], [19, 19], [31, 13], [35, -5], [31, -23], [18, -36]]) + flecks([[-12, -28, 100], [0, -29, 90], [12, -27, 80], [-20, -14, 105], [18, -13, 75]])],
     },
     // Strickjacke mit Knöpfen
@@ -297,7 +297,7 @@ const HANDS = {
   fist: n => [
     () => shape([[0, -2], [2, -5], [3, -10], [7, -11], [8, -6], [13, -5], [14, 0], [11, 5], [5, 6], [0, 3]], 2.7) + stroke([[8, 1], [12, 0]], 2),
     () => shape([[0, -3], [5, -7], [12, -6], [14, 0], [10, 6], [4, 6], [0, 3]], 2.7),
-    () => shape([[0, -3], [3, -7], [8, -8], [9, -5], [14, -4], [12, 0], [13, 4], [8, 7], [3, 6], [0, 3]], 2.7),
+    () => shape([[0, -2], [2, -6], [5, -9], [8, -8], [8, -5], [13, -4], [15, 0], [12, 5], [6, 6], [1, 4]], 2.7) + stroke([[9, 1], [13, 1]], 1.9),
     () => shape([[0, -3], [5, -6], [12, -7], [15, -2], [13, 4], [7, 6], [1, 4]], 2.7) + lines([[[9, -2], [14, -2]], [[8, 2], [12, 2]]], 1.9),
   ][n](),
   point: () => shape([[0, -3], [4, -6], [10, -6], [19, -7], [21, -4], [18, -2], [11, 0], [12, 4], [7, 6], [2, 5], [0, 3]], 2.8),
@@ -363,7 +363,7 @@ const POSES = {
   shrug: { left: { ...flipArm(SHRUG), line: [[-12, -112], [-20, -101], [-27, -99, 1], [-47, -108]] }, right: SHRUG, tilt: -2, nod: -7, at: [-3, 1], cut: 0 },
   hold:  { left: REST.round, right: HOLD, tilt: -2, nod: -4, at: [-2, 0], cut: 2 },
   carry: { left: REST.close, right: HANG, tilt: 2, nod: 5, at: [1, 0], cut: 1 },
-  think: { left: { ...arm([[-15, -115], [-26, -105], [-30, -91], [-25, -79, 1], [-10, -92], [5, -106]], 'fist', -58), front: true, halo: true }, right: flipArm(REST.close), veil: [[-17, -119], [17, -119], [17, -106], [5, -103], [-10, -90], [-24, -82]], tilt: 2, nod: 8, at: [2, -2], cut: 1 },
+  think: { left: { ...arm([[-15, -115], [-26, -105], [-30, -91], [-25, -79, 1], [-10, -93], [4, -108]], 'fist', -62), front: true, halo: true }, right: flipArm(REST.close), veil: [[-17, -119], [17, -119], [17, -106], [5, -103], [-10, -90], [-24, -82]], tilt: 2, nod: 8, at: [2, -2], cut: 1 },
   cross: { left: null, right: null, folded: true, tilt: -2, nod: -5, at: [-1, 0], cut: 2 },
   point: { left: REST.low, right: arm([[13, -108], [26, -103], [46, -112]], 'point', -18), tilt: 2, nod: 0, at: [2, 0], cut: 2 },
   phone: { left: REST.sharp, right: arm([[14, -112], [38, -94], [47, -104], [40, -136]], 'fist', -104), tilt: -3, nod: 7, at: [2, 0], cut: 1 },
