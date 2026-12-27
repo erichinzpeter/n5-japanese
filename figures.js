@@ -248,10 +248,7 @@ const FIGURES = {
       back:  () => ['', sideburns(-1) + sideburns(1) + ticks([[[-13, 19], [-14, 24]], [[-3, 22], [-3, 28]], [[5, 21], [6, 27]], [[14, 18], [16, 23]]])],
     },
     // Sakko mit Revers
-    body: (view, pose) => {
-      const tip = pose === 'think' ? -66 : -77; // unter dem angehobenen Arm schaut sonst zu wenig hervor
-      return view === 'back' ? '' : tie(tip) + lines([[[-9, -117], [-13, -103], [-4, tip - 8]], [[9, -117], [14, -102], [4, tip - 6], ...(pose === 'think' ? [] : [[4, -66]])]], 2.9);
-    },
+    body: view => (view === 'back' ? '' : tie() + lines([[[-9, -117], [-13, -103], [-4, -85]], [[9, -117], [14, -102], [4, -83], [4, -66]]], 2.9)),
   },
   maehner: {
     name: 'メーナーさん', latin: 'Mähner', nose: [39, 1], stance: 3, build: 'man', wide: 5, tall: true,
@@ -285,7 +282,7 @@ const FIGURES = {
       back:  () => ['', black([[0, -39], [-18, -36], [-31, -23], [-35, -5], [-31, 13], [-19, 19], [0, 17], [19, 19], [31, 13], [35, -5], [31, -23], [18, -36]]) + flecks([[-12, -28, 100], [0, -29, 90], [12, -27, 80], [-20, -14, 105], [18, -13, 75]])],
     },
     // Strickjacke mit Knöpfen
-    body: view => (view === 'back' ? '' : lines([[[-9, -118], [-2, -97], [-1, -60]], [[9, -118], [0, -97]]], 2.9) + dotAt(5, -86) + dotAt(6, -74)),
+    body: (view, pose) => (view === 'back' ? '' : lines([[[-9, -118], [-2, -97], [-1, -60]], [[pose === 'bow' ? 2 : 9, -118], [0, -97]]], 2.9) + dotAt(5, -86) + dotAt(6, -74)),
   },
 };
 
@@ -378,7 +375,7 @@ const POSES = {
   shrug: { left: { ...flipArm(SHRUG), line: [[-12, -112], [-20, -101], [-27, -99, 1], [-47, -108]] }, right: SHRUG, tilt: -2, nod: -7, at: [-3, 1], cut: 0 },
   hold:  { left: REST.round, right: HOLD, tilt: -2, nod: -4, at: [-2, 0], cut: 2 },
   carry: { left: REST.close, right: HANG, tilt: 2, nod: 5, at: [1, 0], cut: 1 },
-  think: { left: { ...arm([[-15, -115], [-26, -105], [-30, -91], [-25, -79, 1], [-10, -93], [4, -108]], 'ball', -62), front: true, halo: true }, right: flipArm(REST.close), veil: [[-17, -119], [17, -119], [17, -106], [5, -103], [-10, -90], [-24, -82]], tilt: 2, nod: 8, at: [2, -2], cut: 1 },
+  think: { left: REST.close, right: { ...arm([[24, -116], [35, -108], [42, -94], [40, -78, 1], [28, -96], [17, -117]], 'ball', -120), front: true }, tilt: 2, nod: 8, at: [1, -2], cut: 1 },
   cross: { left: null, right: null, folded: true, tilt: -2, nod: -5, at: [-1, 0], cut: 2 },
   point: { left: REST.low, right: arm([[13, -108], [26, -103], [46, -112]], 'point', -18), tilt: 2, nod: 0, at: [2, 0], cut: 2 },
   phone: { left: REST.sharp, right: arm([[14, -112], [36, -93], [50, -98], [47, -136]], 'ball', -112), tilt: -3, nod: 7, at: [2, 0], cut: 1 },
@@ -441,13 +438,12 @@ function headMarkup(id, { face = 'happy', view = 'front', talk = false, seed = '
   return behind + (view === 'back' ? (f.soft ? '' : fill(outline) + stroke(outline)) : faceMarkup(face, view, talk, f)) + front;
 }
 
-// Jeder Fuß gerät anders: Klecks, flacher Keil, kurzer dicker Strich oder nur umrandet
+// Jeder Fuß gerät anders: Klecks, flacher Keil oder kurzer dicker Strich
 const SHOES = [
   () => black([[-2, -4], [2, -4], [4, -1], [10, -1], [15, 1], [14, 4], [7, 5], [-2, 4]]),
   () => black([[-2, -3, 1], [2, -3], [9, 1], [17, 1], [17, 4], [8, 5], [-3, 5, 1]]),
   () => stroke([[-2, 1.5], [5, 2.6], [13, 1.4]], 6.4),
   () => black([[-2, -4, 1], [2, -3], [6, 0], [12, -2], [15, 1], [11, 5], [3, 5], [-2, 5, 1]]),
-  () => shape([[-1, 4], [-1, 0], [5, -2], [12, -3], [15, 1], [11, 5], [4, 6]], 3.2),
 ];
 const HEELS = [
   () => black([[-2, -2, 1], [3, -2], [8, 2], [13, 5, 1], [7, 6], [2, 3], [-1, 3], [-1, 6, 1], [-3, 6, 1]]),
@@ -456,8 +452,7 @@ const HEELS = [
 ];
 function shoe([x, y], dir, angle, heels, foot) {
   const pick = heels ? HEELS : SHOES;
-  // Umrandete Schuhe gibt es nur als Paar
-  const n = !heels && vary(19) > 0.8 ? 4 : Math.min(Math.floor((vary(20 + foot) + 1) / 2 * (heels ? 3 : 4)), heels ? 2 : 3);
+  const n = Math.min(Math.floor((vary(20 + foot) + 1) / 2 * pick.length), pick.length - 1);
   return place(x, y, pick[n](), angle + vary(24 + foot) * 7, dir * (1 + vary(27 + foot) * 0.12));
 }
 
@@ -514,7 +509,7 @@ function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip
   const above = q => q[1] < -60;
   const outlineOf = () => (p.desk ? stroke(torso.slice(0, half).filter(above)) + stroke(torso.slice(half).filter(above)) : stroke(p.folded ? torso.filter(q => q[1] > -98).map(([x, y, c]) => [x, Math.max(y, -82), c]) : torso));
   const table = p.desk ? DESKS[p.desk]() : '';
-  const upper = behind + fill([...torso, ...neckline]) + outlineOf() + belt + neck + (view === 'side' && !f.soft ? place(pose === 'bow' ? 8 : 4, 0, f.body(view, pose)) : f.body(view, pose)) + (p.veil ? fill(sharp(p.veil.map(([x, y]) => [x + Math.sign(x) * w, y === -119 ? (f.soft ? -122 : -127) : y]))) : '') + head
+  const upper = behind + fill([...torso, ...neckline]) + outlineOf() + belt + neck + (view === 'side' && !f.soft ? place(pose === 'bow' ? 8 : 4, 0, f.body(view, pose)) : f.body(view, pose)) + head
     + (p.desk === 'book' ? table + item + inFront : inFront.length && p.desk ? table + inFront : item + inFront) + folded;
 
   const legs = (p.desk ? [] : view === 'side' && p.legs === STANCES[f.stance].legs ? TURNED : p.legs).map(([points, dir, angle = 0], foot) => {
