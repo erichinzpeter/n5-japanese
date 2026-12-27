@@ -1,41 +1,52 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import figures from './figures.js';
+import { createRequire } from 'node:module';
 
-const { FIGURES, POSES, FACES, HELD, PLACES, PROPS, EFFECTS, MARKS, figureSvg, sceneSvg } = figures;
+const { FIGURES, POSES, FACES, HELD, MARKS, figureSvg, headSvg } = createRequire(import.meta.url)('./figures.js');
 
-test('jede Figur lässt sich in jeder Pose mit jedem Gesicht zeichnen', () => {
-  for (const id of Object.keys(FIGURES))
-    for (const pose of Object.keys(POSES))
-      for (const face of Object.keys(FACES))
-        for (const side of [false, true])
-          for (const talk of [false, true])
-            assert.doesNotMatch(figureSvg(id, { pose, face, side, talk }), /NaN|undefined/, `${id}/${pose}/${face}`);
+const VIEWS = ['front', 'side', 'back'];
+
+function assertSvg(svg, label) {
+  assert.match(svg, /^<svg [^>]+>.*<\/svg>$/s, label);
+  assert.doesNotMatch(svg, /NaN|undefined|null|Infinity/, label);
+  assert.equal((svg.match(/<g[ >]/g) || []).length, (svg.match(/<\/g>/g) || []).length, label);
+}
+
+test('die Besetzung ist vollständig', () => {
+  assert.deepEqual(Object.keys(FIGURES), ['biji', 'mariko', 'geenen', 'maehner', 'braun', 'nakayama']);
+  for (const [id, f] of Object.entries(FIGURES)) assert.match(f.name, /さん$/, id);
 });
 
-test('jeder Bildbaustein lässt sich zeichnen', () => {
-  for (const place of Object.keys(PLACES)) {
-    const svg = sceneSvg({
-      place,
-      props: Object.keys(PROPS).map(id => ({ id, x: 100 })),
-      effects: Object.keys(EFFECTS),
-      actors: Object.keys(HELD).map(hold => ({ id: 'mariko', x: 100, hold, flip: true, marks: Object.keys(MARKS) })),
-      bubbles: [{ x: 100, y: 50, to: [150, 120], lines: ['はい。'] }],
-    });
-    assert.doesNotMatch(svg, /NaN|undefined/, place);
+test('jede Figur in jeder Pose, jedem Gesicht und jeder Ansicht', () => {
+  for (const id of Object.keys(FIGURES)) for (const pose of Object.keys(POSES)) for (const face of Object.keys(FACES)) for (const view of VIEWS) {
+    for (const talk of [false, true]) assertSvg(figureSvg(id, { pose, face, view, talk }), `${id}/${pose}/${face}/${view}/${talk}`);
   }
 });
 
-test('gleiche Angaben ergeben das gleiche Bild', () => {
-  assert.equal(figureSvg('biji', { pose: 'run' }), figureSvg('biji', { pose: 'run' }));
+test('jeder Kopf einzeln', () => {
+  for (const id of Object.keys(FIGURES)) for (const face of Object.keys(FACES)) for (const view of VIEWS) assertSvg(headSvg(id, { face, view }), `${id}/${face}/${view}`);
 });
 
-test('Text in Sprechblasen wird maskiert', () => {
-  assert.match(sceneSvg({ bubbles: [{ x: 9, y: 9, to: [1, 1], lines: ['<b>'] }] }), /&lt;b&gt;/);
+test('Gegenstände, Zeichen und Spiegelung', () => {
+  const plain = figureSvg('biji', { pose: 'hold' });
+  for (const hold of Object.keys(HELD)) {
+    const svg = figureSvg('biji', { pose: 'hold', hold });
+    assertSvg(svg, hold);
+    assert.ok(svg.length > plain.length, hold);
+  }
+  assertSvg(figureSvg('mariko', { pose: 'walk', view: 'side', marks: Object.keys(MARKS), flip: true }), 'marks');
+  assert.match(figureSvg('mariko', { flip: true }), /scale\(-1 1\)/);
 });
 
-test('unbekannte Angaben fallen auf', () => {
-  assert.throws(() => figureSvg('niemand'), /Unbekannte Figur/);
-  assert.throws(() => figureSvg('biji', { pose: 'fliegen' }), /Unbekannte Figur/);
-  assert.throws(() => sceneSvg({ place: 'mond' }), /Unbekannter Bildbaustein/);
+test('gleiche Angaben ergeben dieselbe Zeichnung, andere Gesichter eine andere', () => {
+  const options = { pose: 'wave', face: 'laugh' };
+  const first = figureSvg('braun', options);
+  headSvg('geenen', { face: 'angry' });
+  assert.equal(figureSvg('braun', options), first);
+  assert.notEqual(headSvg('braun', { face: 'happy' }), headSvg('braun', { face: 'sad' }));
+});
+
+test('Unbekanntes wird gemeldet', () => {
+  for (const bad of [() => figureSvg('niemand'), () => headSvg('niemand'), () => figureSvg('biji', { pose: 'fliegen' }), () => figureSvg('biji', { face: 'grün' }),
+    () => figureSvg('biji', { view: 'oben' }), () => figureSvg('biji', { hold: 'Elefant' }), () => figureSvg('biji', { marks: ['Blitz'] })]) assert.throws(bad, /Unbekannte Figur/);
 });

@@ -28,7 +28,7 @@ git push origin main     # deployed automatisch via GitHub Pages, sofern die CI 
 - `data/comparisons.js` — `const COMPARISONS` (40 Einträge)
 - `data/adjsentences.js` — `const ADJ_SENTENCES` (40 Einträge)
 - `data/verbsentences.js` — `const VERB_SENTENCES` (72 Einträge)
-- `figures.js`   — Strichmännchen und Bildfelder für die Geschichten: SVG aus Figur, Pose, Gesicht, Schauplatz und Sprechblase (pure module, `node --test`; noch nicht in der App eingebunden)
+- `figures.js`   — die sechs Figuren der Geschichten als gezeichnete SVG-Strichmännchen: Figur, Pose, Gesicht, Ansicht, Gegenstand (pure module, `node --test`; noch nicht in der App eingebunden)
 - `furigana.js`  — Lesung eines Kanji im Beispielsatz per Ausrichtung von Satz und Kana-Zeile (pure module, `node --test`)
 - `data/kanji.js`    — const KANJI (170 Einträge)
 - `data/vocab.js`    — const VOCAB (1029 Einträge: 433 easy / 596 adv)
