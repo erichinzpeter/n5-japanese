@@ -2413,7 +2413,7 @@ function startStoryPlayback() {
     if (storyPlayback !== run) return;
     lines[i - 1]?.classList.remove('is-spoken');
     const isPanelEnd = i > from && !lines[i - 1].nextElementSibling;
-    if (!lines[i] || (isPanelEnd && lines[i - 1].closest('.story-panel').nextElementSibling?.matches('.story-quiz'))) { stopStoryPlayback(); return; }
+    if (!lines[i] || (isPanelEnd && lines[i - 1].closest('.story-panel').nextElementSibling?.matches('.story-quiz:not(.story-verdict)'))) { stopStoryPlayback(); return; }
     lines[i].classList.add('is-spoken');
     const { bottom, top: lineTop } = lines[i].getBoundingClientRect();
     if (bottom > window.innerHeight - 20 || lineTop < top) lines[i].scrollIntoView({ block: 'center', behavior: 'smooth' });

@@ -2916,8 +2916,9 @@ body {
 .story-result .story-concept, .story-result .story-line-tools { margin-left: 0; color: var(--accent); }
 
 /* Spurensuche: getippt wird ins Bild */
-.story-search { position: relative; border: 3px solid var(--ink); }
-.story-search .scene { max-height: none; }   /* sonst verrutschen die Stellen im Querformat */
+/* Im Querformat schmaler statt gestaucht, sonst verrutschen die Stellen (Bild: 360 × 230) */
+.story-search { position: relative; max-width: calc((100dvh - 130px) * 360 / 230); margin-inline: auto; border: 3px solid var(--ink); }
+.story-search .scene { max-height: none; }
 .story-spot {
   position: absolute;
   aspect-ratio: 1;

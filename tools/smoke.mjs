@@ -162,13 +162,22 @@ try {
       if (!/(\d+) von \1 Fragen richtig/.test(await page.locator('.story-end-score').innerText())) report('richtige Antworten nicht gezählt');
       // Aus der Grammatikerklärung zurück an dieselbe Stelle
       const concept = page.locator('.story-line .story-concept').last();
-      await concept.scrollIntoViewIfNeeded();
+      await concept.evaluate(el => el.scrollIntoView({ block: 'center' }));   // sonst scrollt der Klick selbst noch einmal
       const before = await page.evaluate(() => scrollY);
       await concept.click();
       await page.waitForSelector('#screen-concept-detail.active');
       await page.goBack();
       await page.waitForSelector('#screen-story.active');
       if (Math.abs(await page.evaluate(() => scrollY) - before) > 5) report('Leseposition verloren');
+      // Das Vorlesen läuft über die Auflösung des Verdachts hinweg weiter
+      const last = page.locator('.story-panel:has(+ .story-verdict) .story-line').last();
+      if (await last.count()) {
+        await last.evaluate(el => scrollTo(0, el.getBoundingClientRect().top + scrollY - document.querySelector('.story-header').getBoundingClientRect().bottom - 2));
+        await page.click('#story-play-btn');
+        await page.waitForFunction(() => document.querySelector('.story-verdict').compareDocumentPosition(document.querySelector('.is-spoken') || document.body) & 4, null, { timeout: 15000 })
+          .catch(() => report('Vorlesen endet an der Auflösung'));
+        await page.click('#story-play-btn');
+      }
       await page.click('#story-home-btn');
       if (!(await card.innerText()).includes('Gelesen')) report('nicht als gelesen vermerkt');
       const missing = await page.evaluate(storyId => CHARACTERS.filter(c => c.after === storyId).length && !document.querySelectorAll('.profile').length, id);
