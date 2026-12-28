@@ -1,0 +1,20 @@
+{
+  "stimmen": {
+    "biji":     { "modell": "052bb693-112b-45be-b498-8e05aa9d6e5e", "stil": "通常",   "credit": "AI声優-銀芽" },
+    "mariko":   { "modell": "f5017410-fbb5-49e1-97cb-e785f42e15f5", "stil": "ノーマル", "credit": "凛音エル",
+                  "klang": "lowshelf=f=250:g=-4,equalizer=f=400:t=q:w=1:g=-3,equalizer=f=3500:t=q:w=0.8:g=6,highshelf=f=6000:g=8" },
+    "geenen":   { "modell": "47e53151-a378-46f3-abee-ce13aa07feb1", "stil": "ノーマル", "credit": "阿井田 茂" },
+    "maehner":  { "modell": "71e72188-2726-4739-9aa9-39567396fb2a", "stil": "ノーマル", "credit": "fumifumi" },
+    "braun":    { "modell": "baaae3c0-7b22-4605-8ba5-80c959b41a48", "stil": "ノーマル", "credit": "morioki" },
+    "nakayama": { "modell": "696c98a2-c0b7-4fe7-8cf2-c7e9b8a9bd82", "stil": "ノーマル", "credit": "ろてじん" },
+    "cat":      { "modell": "a59cb814-0083-4369-8542-f51a29e72af7", "stil": "おちつき", "credit": "まお" }
+  },
+  "frei": {
+    "Mann, jung bis mittel":  { "modell": "71e72188-2726-4739-9aa9-39567396fb2a", "stil": "ノーマル", "credit": "fumifumi" },
+    "alter Mann":             { "modell": "696c98a2-c0b7-4fe7-8cf2-c7e9b8a9bd82", "stil": "ノーマル", "credit": "ろてじん" },
+    "Frau":                   { "modell": "baaae3c0-7b22-4605-8ba5-80c959b41a48", "stil": "ノーマル", "credit": "morioki" },
+    "Frau, etwas tiefer":     { "modell": "d6bfe943-6903-491f-8d01-454ad8f88c14", "stil": "のーまる", "credit": "様子ヶ丘シイナ" },
+    "junge Frau, ruhig":      { "modell": "1b2830f4-8cf1-4184-a0d9-3a1bace3a844", "stil": "標準",   "credit": "みちのくあいり" }
+  },
+  "lesungen": { "日本": "にほん" }
+}

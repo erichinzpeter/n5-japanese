@@ -1,4 +1,5 @@
-const CACHE = 'n5-v117';
+const CACHE = 'n5-v118';
+const VOICE_CACHE = 'n5-stimmen';   // Clips der Geschichten; Dateiname = Inhalt, also über Versionen hinweg gültig
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +21,7 @@ const ASSETS = [
   './scenes.js',
   './story.js',
   './data/stories.js',
+  './data/story-audio.js',
   './fonts/noto-sans-jp.woff2',
   './fonts/outfit.woff2',
   './fonts/shippori-mincho-b1.woff2',
@@ -50,7 +52,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k !== CACHE && k !== VOICE_CACHE).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -81,11 +83,12 @@ self.addEventListener('fetch', e => {
   } else if (url.pathname.includes('/audio/')) {
     // Bundled TTS clips (~2100 small mp3s): too big to precache, so cache each
     // one on first play — after that the reading works offline like the rest.
+    const cache = url.pathname.includes('/audio/geschichten/') ? VOICE_CACHE : CACHE;
     e.respondWith(
       caches.match(req).then(hit => hit || fetch(req).then(res => {
         if (res.ok) {
           const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(req, copy));
+          caches.open(cache).then(c => c.put(req, copy));
         }
         return res;
       }))

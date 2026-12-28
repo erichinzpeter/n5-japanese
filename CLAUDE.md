@@ -32,6 +32,8 @@ git push origin main     # deployed automatisch via GitHub Pages, sofern die CI 
 - `scenes.js`    — Schauplätze der Geschichten als gezeichnete Manga-Bilder, mit dem Stift aus `figures.js` (pure module, `node --test`)
 - `story.js`     — Auszeichnung der Geschichtentexte: Lesungen, antippbare Wörter, tägliches Freischalten der Kapitel, Auswertung (pure module, `node --test`)
 - `data/stories.js` — `const STORIES` (1 Geschichte; Format steht im Dateikopf)
+- `data/story-audio.js` — `const STORY_AUDIO`: Clips aus `audio/geschichten/` je Zeile und Namensnennung der Stimmen (erzeugt von `tools/story-audio.py`)
+- `tools/story-audio.py` — vertont eine Geschichte mit Aivis (über `uv run`) und prüft die Lesungen; Besetzung in `tools/story-voices.json`
 - `tools/neuer-fall.md` — Anleitung und Chronik für neue Geschichten (jeden Sonntag schreibt eine geplante Aufgabe einen Fall)
 - `tools/story-shots.mjs` — Kontrollbilder und Lesetext einer Geschichte; `tools/browser.mjs` ist der gemeinsame Unterbau mit `smoke.mjs`
 - `tools/subset-font.py` — Schrift um fehlende Zeichen ergänzen; nach neuen Texten mit `--check` prüfen

@@ -4,6 +4,14 @@
 
 ---
 
+## [3.38.0] — 2026-12-28
+
+### Neu
+
+- **Eingesprochene Geschichten.** Jede Figur hat eine eigene Stimme von einer japanischen Sprach-KI (Aivis) statt der Stimme des Geräts. Einmal gehörte Zeilen laufen auch offline. Die Sprecher stehen unter jeder Geschichte.
+
+---
+
 ## [3.37.0] — 2026-12-28
 
 ### Neu
