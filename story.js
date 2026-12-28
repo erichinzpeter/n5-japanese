@@ -27,7 +27,7 @@ function storyHtml(markup) {
 // Alle erklärten Wörter der Geschichte in Lesereihenfolge, jedes einmal
 function storyWords(story) {
   const seen = new Map();
-  const texts = story.parts.flatMap(p => [p.heading, ...(p.lines || []).map(l => l.jp), p.quiz?.question]).filter(Boolean);
+  const texts = story.parts.flatMap(p => [p.heading, ...(p.lines || []).map(l => l.jp), p.quiz?.question, p.quiz?.clue?.jp]).filter(Boolean);
   for (const text of texts) {
     for (const [, word, meaning] of text.matchAll(STORY_WORD)) {
       if (meaning && !seen.has(meaning)) seen.set(meaning, { markup: word, word: storyText(word), kana: storyKana(word), meaning });
@@ -58,11 +58,26 @@ function visibleParts(story, answers = {}, today = new Date()) {
   return question < 0 ? end : Math.min(end, question + 1);
 }
 
+// Hinweise aus den schon beantworteten Fragen vor Teil `before`, für die Fallakte
+const storyClues = (story, answers = {}, before = story.parts.length) => story.parts.slice(0, before)
+  .flatMap((p, i) => (p.quiz?.clue && answers[i] !== undefined ? [p.quiz.clue] : []));
+
+// Antwort auf die Verdachtsfrage `id`, sobald sie gegeben ist
+function storyGuess(story, answers = {}, id) {
+  const index = story.parts.findIndex(p => p.quiz?.id === id);
+  return story.parts[index]?.quiz.options[answers[index]];
+}
+
+// Steckbriefe, soweit die Fälle dazu schon gelesen sind
+const knownCharacters = (characters, isRead) => characters.filter(c => !c.after || isRead(c.after))
+  .map(c => ({ ...c, facts: c.facts.filter(f => !f.after || isRead(f.after)) }));
+
+// Der eigene Verdacht zählt nicht mit
 function storyScore(story, answers = {}) {
-  const quizzes = story.parts.map((p, i) => [p.quiz, i]).filter(([quiz]) => quiz);
+  const quizzes = story.parts.map((p, i) => [p.quiz, i]).filter(([quiz]) => quiz && !quiz.isGuess);
   return { right: quizzes.filter(([quiz, i]) => quiz.options[answers[i]]?.isRight).length, total: quizzes.length };
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { storyText, storyKana, storyHtml, storyWords, chapterStarts, openChapters, visibleParts, storyScore };
+  module.exports = { storyText, storyKana, storyHtml, storyWords, chapterStarts, openChapters, visibleParts, storyClues, storyGuess, knownCharacters, storyScore };
 }

@@ -1331,7 +1331,7 @@ function rateCard(rating) {
 // Eine der Figuren begleitet das Rundenende, nie zweimal hintereinander dieselbe.
 let lastDoneFigure = '';
 function renderDoneFigure(options) {
-  const ids = Object.keys(FIGURES).filter(id => id !== lastDoneFigure);
+  const ids = Object.keys(FIGURES).filter(id => id !== lastDoneFigure && !FIGURES[id].guest);
   lastDoneFigure = ids[Math.floor(Math.random() * ids.length)];
   document.getElementById('done-figure').innerHTML =
     `<div class="figure-tile">${figureSvg(lastDoneFigure, options)}</div><figcaption lang="ja">${FIGURES[lastDoneFigure].name}</figcaption>`;
@@ -2164,11 +2164,17 @@ let openStory = null;
 let storyPlayback = null;   // Kennung des laufenden Vorlesens; null = steht
 
 function loadStoryProgress() {
-  try { return JSON.parse(localStorage.getItem(STORIES_KEY)) || {}; } catch { return {}; }
+  try {
+    const all = JSON.parse(localStorage.getItem(STORIES_KEY)) || {};
+    // Neu geschriebene Fälle beginnen von vorn, die alten Antworten passen nicht mehr
+    const isCurrent = id => (all[id].edition || 1) === (STORIES.find(s => s.id === id)?.edition || 1);
+    return Object.fromEntries(Object.entries(all).filter(([id]) => isCurrent(id)));
+  } catch { return {}; }
 }
 function saveStoryProgress(id, changes) {
   const all = loadStoryProgress();
-  localStorage.setItem(STORIES_KEY, JSON.stringify({ ...all, [id]: { ...all[id], ...changes } }));
+  const edition = STORIES.find(s => s.id === id)?.edition;
+  localStorage.setItem(STORIES_KEY, JSON.stringify({ ...all, [id]: { ...all[id], ...changes, edition } }));
 }
 const hasNewChapter = (story, { isDone, chapters = 0 } = {}) => !isDone && openChapters(story) > chapters;
 
@@ -2201,7 +2207,29 @@ function renderStoriesScreen() {
         <span class="story-card-de">${escHtml(s.titleDe)}</span>
         <span class="story-card-teaser">${escHtml(s.teaser)}</span>
       </span>
-    </button>`).join('');
+    </button>`).join('') + notebookHtml(progress);
+}
+
+// Steckbriefe aus Bijis Sicht (data/characters.js); sie wachsen mit jedem gelesenen Fall
+function notebookHtml(progress) {
+  const cards = knownCharacters(CHARACTERS, id => progress[id]?.isDone).map(({ id, name, role, roleDe, facts, ...drawing }) => {
+    const isPerson = Boolean(FIGURES[id]);
+    return `<details class="profile">
+      <summary>
+        <span class="story-avatar" aria-hidden="true">${isPerson ? headSvg(id, { face: drawing.face }) : STORY_GUESTS[id].head()}</span>
+        <span class="profile-name"><b lang="ja">${storyHtml(name)}</b><span lang="ja">${storyHtml(role)}</span><small>${escHtml(roleDe)}</small></span>
+      </summary>
+      <div class="profile-body">
+        <div class="figure-tile">${isPerson ? figureSvg(id, { ...drawing, indoors: true }) : catSvg('left')}</div>
+        <ul>${facts.map(f => `<li><span lang="ja">${storyHtml(f.jp)}</span><small>${escHtml(f.de)}</small></li>`).join('')}</ul>
+      </div>
+    </details>`;
+  }).join('');
+  return `<section class="notebook">
+    <h3>Bijis Notizbuch</h3>
+    <p>Wer ist wer? Nach jedem gelesenen Fall schreibt Biji etwas dazu. Ob alles stimmt, ist eine andere Frage.</p>
+    ${cards}
+  </section>`;
 }
 
 function showStory(id) {
@@ -2211,8 +2239,11 @@ function showStory(id) {
   const { chapters = 0, isDone } = loadStoryProgress()[id] || {};
   renderStoryContent();
   showScreen('story');
-  // Wer weiterliest, landet beim ersten neuen Kapitel
-  if (chapters && !isDone) document.querySelectorAll('#story-content .story-chapter')[chapters]?.scrollIntoView();
+  // Wer weiterliest, landet beim ersten neuen Kapitel, sonst bei der offenen Frage
+  if (!chapters || isDone) return;
+  const chapter = document.querySelectorAll('#story-content .story-chapter')[chapters];
+  if (chapter) chapter.scrollIntoView();
+  else document.querySelector('.story-quiz:has(.story-option:enabled)')?.scrollIntoView({ block: 'center' });
 }
 
 const SPEAKER_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>';
@@ -2235,7 +2266,7 @@ function speakStoryLine({ dataset: { clip, speak, pitch } }, onEnd) {
 
 function storyLineHtml(line) {
   const voice = storyVoice(line.who);
-  const avatar = !line.who ? '' : `<span class="story-avatar" aria-hidden="true">${STORY_GUESTS[line.who]?.head() ?? headSvg(line.who, { face: 'happy' })}</span>`;
+  const avatar = !line.who ? '' : `<span class="story-avatar" aria-hidden="true">${STORY_GUESTS[line.who]?.head({ face: 'happy' }) ?? headSvg(line.who, { face: 'happy' })}</span>`;
   return `<div class="story-line ${line.who ? `story-line--talk story-line--${line.who}` : 'story-line--tell'}${line.loud ? ' story-line--loud' : ''}">
     ${avatar}
     <div class="story-bubble">
@@ -2251,37 +2282,56 @@ function storyLineHtml(line) {
   </div>`;
 }
 
-function storyQuizHtml(quiz, index, answer) {
+const clueHtml = ({ jp, de }) => `<span lang="ja">${storyHtml(jp)}</span><span class="story-clue-de">${escHtml(de)}</span>`;
+
+function storyQuizHtml(quiz, index, answers) {
+  const answer = answers[index];
   const isAnswered = answer !== undefined;
   const options = quiz.options.map((o, i) => {
-    const mark = !isAnswered ? '' : o.isRight ? ' is-right' : i === answer ? ' is-wrong' : '';
+    const mark = !isAnswered ? '' : quiz.isGuess ? (i === answer ? ' is-chosen' : '') : o.isRight ? ' is-right' : i === answer ? ' is-wrong' : '';
+    if (quiz.scene) {
+      const [x, y, radius] = o.spot;
+      const at = `left:${(x - radius) / SCENE_WIDTH * 100}%;top:${(y - radius) / SCENE_HEIGHT * 100}%;width:${radius * 200 / SCENE_WIDTH}%`;
+      return `<button type="button" class="story-option story-spot${mark}" style="${at}" data-quiz="${index}" data-option="${i}" aria-label="${escHtml(storyText(o.jp))}"${isAnswered ? ' disabled' : ''}></button>`;
+    }
     return `<button type="button" class="story-option${mark}" lang="ja" data-quiz="${index}" data-option="${i}"${isAnswered ? ' disabled' : ''}>${storyHtml(o.jp)}</button>`;
   }).join('');
-  const result = !isAnswered ? '' : `<div class="story-result" role="status">
+  const result = !isAnswered ? '' : quiz.isGuess ? '<div class="story-result" role="status"><strong>Notiert.</strong> Mal sehen, ob du recht behältst.</div>' : `<div class="story-result" role="status">
     <strong>${quiz.options[answer].isRight ? 'Richtig.' : 'Nicht ganz.'}</strong> ${escHtml(quiz.explanation)}
+    ${quiz.clue ? `<div class="story-clue"><small>Für die Fallakte</small>${clueHtml(quiz.clue)}</div>` : ''}
     ${quiz.concept ? `<div class="story-line-tools">${conceptChip(quiz.concept)}</div>` : ''}
   </div>`;
   return `<section class="story-quiz" id="story-quiz-${index}">
     <div class="story-quiz-label">${escHtml(quiz.label)}</div>
     <p class="story-quiz-question" lang="ja">${storyHtml(quiz.question)}</p>
     <p class="story-quiz-de">${escHtml(quiz.questionDe)}</p>
-    <div class="story-options">${options}</div>
+    ${quiz.isGuess ? `<div class="story-file"><b>Deine Fallakte</b><ol>${storyClues(openStory, answers, index).map(c => `<li>${clueHtml(c)}</li>`).join('')}</ol></div>` : ''}
+    ${quiz.scene ? `<div class="story-picture story-search">${sceneSvg(quiz)}${options}</div>${isAnswered ? '' : '<p class="story-search-miss" role="status"></p>'}` : `<div class="story-options">${options}</div>`}
     ${result}
   </section>`;
 }
 
+const storyVerdictHtml = ({ jp, verdict, isRight }) => `<section class="story-quiz story-verdict">
+    <div class="story-quiz-label">Dein Verdacht</div>
+    <p class="story-quiz-question" lang="ja">„${storyHtml(jp)}“</p>
+    <div class="story-result"><strong>${isRight ? 'Fall gelöst.' : 'Falsche Fährte.'}</strong> ${escHtml(verdict)}</div>
+  </section>`;
+
 function storyPartHtml(part, index, answers) {
   if (part.heading) return `<h3 class="story-chapter"><span lang="ja">${storyHtml(part.heading)}</span><small>${escHtml(part.de)}</small></h3>`;
-  if (part.quiz) return storyQuizHtml(part.quiz, index, answers[index]);
-  return `<section class="story-panel"><div class="story-picture">${sceneSvg(part)}</div>${part.lines.map(storyLineHtml).join('')}</section>`;
+  if (part.quiz) return storyQuizHtml(part.quiz, index, answers);
+  if (part.verdict) return storyVerdictHtml(storyGuess(openStory, answers, part.verdict));
+  return `<section class="story-panel">${part.scene ? `<div class="story-picture">${sceneSvg(part)}</div>` : ''}${part.lines.map(storyLineHtml).join('')}</section>`;
 }
+
+const detectiveRank = share => (share >= 0.9 ? 'Mariko nickt dir zu.' : share >= 0.6 ? 'Gute Spürnase. Mariko hebt eine Augenbraue.' : 'Biji ist sehr zufrieden mit dir. Mariko eher nicht.');
 
 function storyEndHtml(story, answers) {
   const { right, total } = storyScore(story, answers);
   const words = storyWords(story).map(w => `<li><span lang="ja"><b>${escHtml(w.word)}</b>${w.kana === w.word ? '' : ` ${escHtml(w.kana)}`}</span><span>${escHtml(w.meaning)}</span></li>`).join('');
   return `<div class="story-end">
     <div class="story-end-mark" lang="ja">おわり</div>
-    <p class="story-end-score">${right} von ${total} Fragen richtig</p>
+    <p class="story-end-score">${right} von ${total} Fragen richtig<br>${detectiveRank(right / total)}</p>
     <h3>Was dahintersteckt</h3>
     ${story.notes.map(n => `<div class="story-note"><b lang="ja">${storyHtml(n.jp)}</b><p>${escHtml(n.de)}</p></div>`).join('')}
     <details class="story-words"><summary>Wörter der Geschichte</summary><ul>${words}</ul></details>
@@ -2330,7 +2380,7 @@ function answerStoryQuiz(index, option) {
   saveStoryProgress(openStory.id, { answers, isDone });
   const count = visibleParts(openStory, answers);
   const html = openStory.parts.slice(index + 1, count).map((p, i) => storyPartHtml(p, index + 1 + i, answers)).join('');
-  document.getElementById(`story-quiz-${index}`).outerHTML = storyQuizHtml(openStory.parts[index].quiz, index, option) + html + storyFooterHtml(openStory, answers);
+  document.getElementById(`story-quiz-${index}`).outerHTML = storyQuizHtml(openStory.parts[index].quiz, index, answers) + html + storyFooterHtml(openStory, answers);
   markChaptersSeen(openStory, answers);
 }
 
@@ -2363,7 +2413,7 @@ function startStoryPlayback() {
     if (storyPlayback !== run) return;
     lines[i - 1]?.classList.remove('is-spoken');
     const isPanelEnd = i > from && !lines[i - 1].nextElementSibling;
-    if (!lines[i] || (isPanelEnd && lines[i - 1].closest('.story-panel').nextElementSibling?.matches('.story-quiz'))) { stopStoryPlayback(); return; }
+    if (!lines[i] || (isPanelEnd && lines[i - 1].closest('.story-panel').nextElementSibling?.matches('.story-quiz:not(.story-verdict)'))) { stopStoryPlayback(); return; }
     lines[i].classList.add('is-spoken');
     const { bottom, top: lineTop } = lines[i].getBoundingClientRect();
     if (bottom > window.innerHeight - 20 || lineTop < top) lines[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -2404,6 +2454,8 @@ function initStoryEvents() {
   document.getElementById('story-content').addEventListener('click', e => {
     const option = e.target.closest('[data-option]');
     if (option) { answerStoryQuiz(Number(option.dataset.quiz), Number(option.dataset.option)); return; }
+    const search = e.target.closest('.story-search');   // daneben getippt kostet nichts
+    if (search?.nextElementSibling?.matches('.story-search-miss')) { search.nextElementSibling.textContent = 'Hier ist nichts Auffälliges. Such weiter.'; return; }
     const word = e.target.closest('.story-word');
     if (word) { showStoryGloss(word); return; }
     const concept = e.target.closest('[data-concept]');

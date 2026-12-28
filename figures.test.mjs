@@ -13,7 +13,7 @@ function assertSvg(svg, label) {
 }
 
 test('die Besetzung ist vollständig', () => {
-  assert.deepEqual(Object.keys(FIGURES), ['biji', 'mariko', 'geenen', 'maehner', 'braun', 'nakayama']);
+  assert.deepEqual(Object.keys(FIGURES), ['biji', 'mariko', 'geenen', 'maehner', 'braun', 'nakayama', 'yamada']);
   for (const [id, f] of Object.entries(FIGURES)) assert.match(f.name, /さん$/, id);
 });
 
@@ -44,6 +44,12 @@ test('gleiche Angaben ergeben dieselbe Zeichnung, andere Gesichter eine andere',
   headSvg('geenen', { face: 'angry' });
   assert.equal(figureSvg('braun', options), first);
   assert.notEqual(headSvg('braun', { face: 'happy' }), headSvg('braun', { face: 'sad' }));
+});
+
+test('Schuhwerk für drinnen', () => {
+  const shoes = [false, true, 'tatami', 'wc'].map(indoors => figureSvg('biji', { indoors }));
+  shoes.forEach(assertSvg);
+  assert.equal(new Set(shoes).size, 4);
 });
 
 test('Unbekanntes wird gemeldet', () => {

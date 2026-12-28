@@ -92,14 +92,13 @@ try {
     expect(!await page.locator('#stories-content [data-story="fall-1"]').count(), 'vor dem Start sichtbar');
     badge.push(await open(5));
     await page.click('#home-story');
+    while (await page.locator('.story-option:enabled').count()) await page.locator('.story-option:enabled').first().click();
     expect(await page.locator('.story-chapter').count() === 3, 'nicht drei Kapitel am dritten Tag');
-    await page.locator('.story-option:enabled').first().click();
     expect((await page.locator('.story-next').innerText()).includes('Kapitel 4'), 'Hinweis auf morgen fehlt');
-    expect(await page.locator('.story-chapter').count() === 3, 'Antwort öffnet ein gesperrtes Kapitel');
     badge.push(await open(5), await open(6));
     expect(badge.join() === 'false,true,false,true', `Punkt am Tab: ${badge}`);
     await page.click('[data-nav="stories"]');
-    expect((await page.locator('#stories-content [data-story="fall-1"]').innerText()).includes('Kapitel 4 von 5 wartet'), 'neues Kapitel nicht angekündigt');
+    expect((await page.locator('#stories-content [data-story="fall-1"]').innerText()).includes('Kapitel 4 von 6 wartet'), 'neues Kapitel nicht angekündigt');
     await page.click('#stories-content [data-story="fall-1"]');
     const top = await page.locator('.story-chapter').nth(3).evaluate(e => e.getBoundingClientRect().top);
     expect(top > 60 && top < 200, `neues Kapitel nicht im Blick (${top})`);
@@ -150,22 +149,39 @@ try {
       const gloss = await page.locator('#story-gloss').boundingBox();
       if (!gloss || gloss.y < 0 || gloss.y + gloss.height > 844) report('Worterklärung nicht auf dem Bildschirm');
       await page.click('#story-gloss-close');
+      // Spurensuche: jede Stelle im Bild ist groß genug zum Tippen, die richtige gilt
+      while (await page.locator('.story-option:enabled').count()) {
+        if (await page.locator('.story-end').count()) report('Ende vor der letzten Antwort sichtbar');
+        for (const spot of await page.locator('.story-spot:enabled').all()) if ((await spot.boundingBox()).width < 44) report('Stelle im Bild zu klein');
+        const right = await page.evaluate(() => {
+          const { quiz, option } = document.querySelector('.story-option:enabled').dataset;
+          return `[data-quiz="${quiz}"][data-option="${Math.max(option, openStory.parts[quiz].quiz.options.findIndex(o => o.isRight))}"]`;
+        });
+        await page.click(right);
+      }
+      if (!/(\d+) von \1 Fragen richtig/.test(await page.locator('.story-end-score').innerText())) report('richtige Antworten nicht gezählt');
       // Aus der Grammatikerklärung zurück an dieselbe Stelle
       const concept = page.locator('.story-line .story-concept').last();
-      await concept.scrollIntoViewIfNeeded();
+      await concept.evaluate(el => el.scrollIntoView({ block: 'center' }));   // sonst scrollt der Klick selbst noch einmal
       const before = await page.evaluate(() => scrollY);
       await concept.click();
       await page.waitForSelector('#screen-concept-detail.active');
       await page.goBack();
       await page.waitForSelector('#screen-story.active');
       if (Math.abs(await page.evaluate(() => scrollY) - before) > 5) report('Leseposition verloren');
-      while (await page.locator('.story-option:enabled').count()) {
-        if (await page.locator('.story-end').count()) report('Ende vor der letzten Antwort sichtbar');
-        await page.locator('.story-option:enabled').first().click();
+      // Das Vorlesen läuft über die Auflösung des Verdachts hinweg weiter
+      const last = page.locator('.story-panel:has(+ .story-verdict) .story-line').last();
+      if (await last.count()) {
+        await last.evaluate(el => scrollTo(0, el.getBoundingClientRect().top + scrollY - document.querySelector('.story-header').getBoundingClientRect().bottom - 2));
+        await page.click('#story-play-btn');
+        await page.waitForFunction(() => document.querySelector('.story-verdict').compareDocumentPosition(document.querySelector('.is-spoken') || document.body) & 4, null, { timeout: 15000 })
+          .catch(() => report('Vorlesen endet an der Auflösung'));
+        await page.click('#story-play-btn');
       }
-      await page.waitForSelector('.story-end');
       await page.click('#story-home-btn');
       if (!(await card.innerText()).includes('Gelesen')) report('nicht als gelesen vermerkt');
+      const missing = await page.evaluate(storyId => CHARACTERS.filter(c => c.after === storyId).length && !document.querySelectorAll('.profile').length, id);
+      if (missing) report('Steckbriefe fehlen');
     }
   }));
   queue.push(() => check('Rundenende', async ({ page, report }) => {

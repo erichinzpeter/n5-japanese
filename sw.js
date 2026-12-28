@@ -1,4 +1,4 @@
-const CACHE = 'n5-v118';
+const CACHE = 'n5-v119';
 const VOICE_CACHE = 'n5-stimmen';   // Clips der Geschichten; Dateiname = Inhalt, also über Versionen hinweg gültig
 const ASSETS = [
   './',
@@ -21,6 +21,7 @@ const ASSETS = [
   './scenes.js',
   './story.js',
   './data/stories.js',
+  './data/characters.js',
   './data/story-audio.js',
   './fonts/noto-sans-jp.woff2',
   './fonts/outfit.woff2',

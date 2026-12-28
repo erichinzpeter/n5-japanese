@@ -2915,6 +2915,57 @@ body {
 .story-result { margin-top: 14px; font-size: 15px; line-height: 1.5; }
 .story-result .story-concept, .story-result .story-line-tools { margin-left: 0; color: var(--accent); }
 
+/* Spurensuche: getippt wird ins Bild */
+/* Im Querformat schmaler statt gestaucht, sonst verrutschen die Stellen (Bild: 360 × 230) */
+.story-search { position: relative; max-width: calc((100dvh - 130px) * 360 / 230); margin-inline: auto; border: 3px solid var(--ink); }
+.story-search .scene { max-height: none; }
+.story-spot {
+  position: absolute;
+  aspect-ratio: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+}
+.story-spot:focus-visible { outline: 3px dashed var(--accent); }
+.story-search-miss { min-height: 1.5em; margin-top: 8px; font-size: 14px; color: var(--text-muted); }
+.story-spot.is-right { border: 5px solid var(--btn-gut); }
+.story-spot.is-wrong { border: 5px solid var(--btn-nochmal); }
+.story-spot.is-right::after, .story-spot.is-wrong::after { content: none; }
+.story-option.is-chosen { border: 2px solid var(--accent); color: var(--text); }
+
+.story-clue, .story-file { margin-top: 14px; padding: 10px 14px; border-left: 4px solid var(--accent); background: var(--surface-2); border-radius: 0 12px 12px 0; }
+.story-clue small { display: block; color: var(--accent); font-weight: 600; }
+.story-clue [lang="ja"], .story-file [lang="ja"] { display: block; font-family: var(--font-display); font-size: 16px; line-height: 1.9; }
+.story-clue-de { display: block; font-size: 14px; color: var(--text-muted); }
+.story-file { margin: 0 0 16px; }
+.story-file ol { margin: 6px 0 0; padding-left: 20px; }
+.story-file li + li { margin-top: 8px; }
+.story-clue-de { line-height: 1.4; }
+
+/* Bijis Notizbuch: Steckbriefe unter den Fällen */
+.notebook { margin-top: 18px; }
+.notebook h3 { font-size: 19px; }
+.notebook > p { margin: 4px 0 12px; font-size: 14px; line-height: 1.45; color: var(--text-muted); }
+.notebook rt { font-size: 0.5em; font-weight: 400; color: var(--text-muted); }
+.profile { border-top: 1px solid var(--border); }
+.profile summary { display: flex; align-items: center; gap: 12px; padding: 10px 0; min-height: 64px; cursor: pointer; list-style: none; }
+.profile summary::-webkit-details-marker { display: none; }
+.profile summary::after { content: '›'; margin-left: auto; padding: 0 8px; font-size: 22px; color: var(--text-muted); transition: transform 0.15s; }
+.profile[open] summary::after { transform: rotate(90deg); }
+.profile .story-avatar { border-radius: 50%; padding: 5px; background: oklch(0.97 0.006 85); --paper: oklch(0.97 0.006 85); }
+.profile-name { display: grid; grid-template-columns: auto 1fr; column-gap: 10px; align-items: baseline; }
+.profile-name b { font-family: var(--font-display); font-size: 18px; }
+.profile-name span { font-family: var(--font-display); font-size: 15px; }
+.profile-name small { grid-column: 1 / -1; color: var(--text-muted); font-size: 13px; }
+.profile-body { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 14px; padding: 4px 0 18px; align-items: start; }
+.profile-body .figure-tile { height: 138px; padding: 14px 10px 8px; }
+.profile-body ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.profile-body li span { display: block; font-family: var(--font-display); font-size: 16px; line-height: 1.8; }
+.profile-body li small { display: block; color: var(--text-muted); font-size: 13px; line-height: 1.4; }
+.notebook [lang="ja"] { word-break: auto-phrase; }
+
 .story-credits { padding: 0 16px calc(120px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--text-muted); }
 .story-end { padding: 12px 4px 0; text-align: center; }
 .story-next { padding: 28px 4px 12px; text-align: center; color: var(--text-muted); }
