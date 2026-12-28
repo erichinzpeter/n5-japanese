@@ -2780,7 +2780,7 @@ body {
 .story-content {
   --ink: #161412;
   --paper: #fff;
-  padding: 4px 12px calc(120px + env(safe-area-inset-bottom));
+  padding: 4px 12px 24px;
   font-family: var(--font-ui);
 }
 .story-title { text-align: center; padding: 12px 0 4px; }
@@ -2915,6 +2915,7 @@ body {
 .story-result { margin-top: 14px; font-size: 15px; line-height: 1.5; }
 .story-result .story-concept, .story-result .story-line-tools { margin-left: 0; color: var(--accent); }
 
+.story-credits { padding: 0 16px calc(120px + env(safe-area-inset-bottom)); text-align: center; font-size: 13px; color: var(--text-muted); }
 .story-end { padding: 12px 4px 0; text-align: center; }
 .story-next { padding: 28px 4px 12px; text-align: center; color: var(--text-muted); }
 .story-next .story-end-mark { color: var(--text); }

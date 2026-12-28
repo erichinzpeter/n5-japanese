@@ -1525,36 +1525,38 @@ function loadClip(file) {
     .then(buf => ctx.decodeAudioData(buf))
     .then(decoded => { clipBuffers.set(file, decoded); return decoded; });
   clipBuffers.set(file, p);
-  // Decoded PCM is ~100KB/clip; cap the cache so a long browse session
-  // (manual 🔊 across the Liste) can't grow unbounded. Oldest-first eviction.
-  if (clipBuffers.size > 100) clipBuffers.delete(clipBuffers.keys().next().value);
+  // Decoded PCM is ~100KB/clip (story lines ~1MB); cap the cache so a long browse
+  // session (manual 🔊 across the Liste) can't grow unbounded. Oldest-first eviction.
+  if (clipBuffers.size > (file.startsWith('geschichten/') ? 20 : 100)) clipBuffers.delete(clipBuffers.keys().next().value);
   p.catch(() => clipBuffers.delete(file));
   return p;
 }
 
+// onEnd nur nach dem natürlichen Ende, onFail, wenn der Clip nicht zu laden ist (offline, noch nie gehört)
+function playClip(file, { onEnd, onFail }) {
+  cancelSpeech();
+  const token = {};
+  playToken = token;
+  loadClip(file).then(buffer => {
+    if (playToken !== token) return; // superseded while fetching/decoding
+    const ctx = getAudioCtx();
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    if (onEnd) src.onended = () => { if (playToken === token) onEnd(); };
+    // Skip most of the clip's 100ms lead cushion — it guards HTMLAudio's
+    // swallowed start, which BufferSource playback doesn't suffer from.
+    src.start(0, 0.06);
+    playingSource = src;
+  }).catch(() => {
+    if (playToken === token) onFail();
+  });
+}
+
 function speakJapanese(text) {
-  if (typeof AUDIO_MAP !== 'undefined' && AUDIO_MAP[text]) {
-    cancelSpeech();
-    const file = AUDIO_MAP[text];
-    const token = {};
-    playToken = token;
-    loadClip(file).then(buffer => {
-      if (playToken !== token) return; // superseded while fetching/decoding
-      const ctx = getAudioCtx();
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.connect(ctx.destination);
-      // Skip most of the clip's 100ms lead cushion — it guards HTMLAudio's
-      // swallowed start, which BufferSource playback doesn't suffer from.
-      src.start(0, 0.06);
-      playingSource = src;
-    }).catch(() => {
-      if (playToken !== token) return;
-      speakViaTTS(text);
-    });
-    return;
-  }
-  speakViaTTS(text);
+  const file = typeof AUDIO_MAP !== 'undefined' && AUDIO_MAP[text];
+  if (file) playClip(file, { onFail: () => speakViaTTS(text) });
+  else speakViaTTS(text);
 }
 
 function speakViaTTS(text, { pitch = 1, onEnd } = {}) {
@@ -2220,6 +2222,17 @@ const conceptChip = id => {
   return c ? `<button type="button" class="story-concept" data-concept="${escHtml(id)}" aria-label="Grammatik erklären: ${escHtml(c.title)}">${escHtml(c.title)}</button>` : '';
 };
 
+// Eingesprochene Zeile; fehlt der Clip, liest die Stimme des Geräts mit der Stimmhöhe der Figur
+function storyClip(line) {
+  const file = STORY_AUDIO[openStory.id]?.clips[`${line.who || 'biji'}|${line.tone || ''}|${line.say || storyText(line.jp)}`];
+  return file ? ` data-clip="geschichten/${file}"` : '';
+}
+function speakStoryLine({ dataset: { clip, speak, pitch } }, onEnd) {
+  const speakLive = () => speakViaTTS(speak, { pitch: Number(pitch), onEnd });
+  if (clip) playClip(clip, { onEnd, onFail: speakLive });
+  else speakLive();
+}
+
 function storyLineHtml(line) {
   const voice = storyVoice(line.who);
   const avatar = !line.who ? '' : `<span class="story-avatar" aria-hidden="true">${STORY_GUESTS[line.who]?.head() ?? headSvg(line.who, { face: 'happy' })}</span>`;
@@ -2230,7 +2243,7 @@ function storyLineHtml(line) {
       <p class="story-jp" lang="ja">${storyHtml(line.jp)}</p>
       <p class="story-de" hidden>${escHtml(line.de)}</p>
       <div class="story-line-tools">
-        <button type="button" class="story-mini" data-speak="${escHtml(line.say || storyText(line.jp))}" data-pitch="${voice.pitch}" aria-label="Zeile vorlesen">${SPEAKER_ICON}</button>
+        <button type="button" class="story-mini" data-speak="${escHtml(line.say || storyText(line.jp))}" data-pitch="${voice.pitch}"${storyClip(line)} aria-label="Zeile vorlesen">${SPEAKER_ICON}</button>
         <button type="button" class="story-mini" data-translate aria-expanded="false" aria-label="Übersetzung">DE</button>
         ${line.concept ? conceptChip(line.concept) : ''}
       </div>
@@ -2301,6 +2314,8 @@ function renderStoryContent() {
   el.innerHTML = `<div class="story-title"><h1 lang="ja">${storyHtml(openStory.title)}</h1><p>${escHtml(openStory.titleDe)}</p></div>
     ${openStory.parts.slice(0, count).map((p, i) => storyPartHtml(p, i, answers)).join('')}
     ${storyFooterHtml(openStory, answers)}`;
+  const credits = STORY_AUDIO[openStory.id]?.credits;
+  document.getElementById('story-credits').textContent = credits ? `Stimmen: ${credits.join(', ')}` : '';
   markChaptersSeen(openStory, answers);
   const furigana = document.getElementById('story-furigana-btn');
   furigana.setAttribute('aria-pressed', String(!el.classList.contains('no-furigana')));
@@ -2352,8 +2367,9 @@ function startStoryPlayback() {
     lines[i].classList.add('is-spoken');
     const { bottom, top: lineTop } = lines[i].getBoundingClientRect();
     if (bottom > window.innerHeight - 20 || lineTop < top) lines[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
-    const { speak, pitch } = lines[i].querySelector('[data-speak]').dataset;
-    speakViaTTS(speak, { pitch: Number(pitch), onEnd: () => play(i + 1) });
+    speakStoryLine(lines[i].querySelector('[data-speak]'), () => play(i + 1));
+    const next = lines[i + 1]?.querySelector('[data-clip]');   // schon laden, damit keine Pause entsteht
+    if (next) loadClip(next.dataset.clip).catch(() => {});
   };
   play(from);
 }
@@ -2375,7 +2391,7 @@ function initStoryEvents() {
     if (card) showStory(card.dataset.story);
   });
   const playBtn = document.getElementById('story-play-btn');
-  playBtn.hidden = !window.speechSynthesis;
+  playBtn.hidden = !window.speechSynthesis && !window.AudioContext;
   playBtn.addEventListener('click', () => (storyPlayback ? stopStoryPlayback() : startStoryPlayback()));
   document.getElementById('story-furigana-btn').addEventListener('click', e => {
     const isOff = document.getElementById('story-content').classList.toggle('no-furigana');
@@ -2417,7 +2433,7 @@ function initEvents() {
     if (!el) return;
     e.stopPropagation();
     stopStoryPlayback();
-    if (el.dataset.pitch) speakViaTTS(el.dataset.speak, { pitch: Number(el.dataset.pitch) });
+    if (el.dataset.pitch) speakStoryLine(el);
     else speakJapanese(el.dataset.speak);
   }, true);
 

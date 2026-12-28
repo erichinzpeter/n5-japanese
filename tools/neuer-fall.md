@@ -11,8 +11,17 @@ wie ein Manga mit mehr Text, und etwas, das wirklich japanisch ist (Kultur, Umga
 
 ## Der Fall
 
-- **Hauptfiguren** sind Biji (erzählt, immer in Eile) und Mariko (ruhig, sieht alles). Geenen, Mähner, Braun und
-  Nakayama kommen als Nebenfiguren wieder. Neue Gäste sind erlaubt, höchstens zwei pro Fall.
+- **Biji und Mariko sind ein Detektiv-Duo.** So hat Eric die Serie festgelegt:
+  - *Biji* erzählt, ist immer in Eile und hält sich für den größten Detektiv. Er ist überzeugt, dass er die ganze Arbeit macht und jeden Fall
+    löst. Er ist tollpatschig und merkt auch das nicht.
+  - *Mariko* ist klug und ruhig, sieht alles und löst in Wirklichkeit jeden Fall. Sie lässt Biji in seinem Glauben, höchstens mit einer trockenen Bemerkung.
+  - *Geenen* ist Polizeichef. Von ihm kommt der Auftrag, am Ende bekommt er Bericht, und Biji streicht das Lob ein.
+  - **Der Witz:** Biji merkt es nie, die Leser immer. Seine Erzählung und das, was man sieht und hört, passen deshalb nicht zusammen: Er lobt sich,
+    zieht falsche Schlüsse und hält Marikos Hinweis kurz darauf für seine eigene Idee. Das nie erklären und nie auflösen. Was für das Rätsel zählt
+    (Hinweise, Aussagen, Orte, Zeiten), erzählt er trotzdem richtig, nur seine Deutung ist falsch.
+  - In Fall 1 war Geenen noch Gast im Ryokan. Fall 2 stellt ihn als Chef vor und erklärt das mit einem Satz.
+- **Am Ort des Falls** leben andere Leute: Gäste mit gewöhnlichen japanischen Namen (山田さん, 佐藤さん …), höchstens drei pro Fall. Nakayama, Mähner und
+  Braun kommen gelegentlich wieder.
 - **Der Kern ist japanisch.** Die Lösung hängt an einer Sitte, einem Brauch, einem Fabelwesen oder einer Höflichkeitsform
   und an einem Stück Grammatik oder Wortbedeutung. Beides muss man aus dem Text erschließen können.
 - **Rätsel mit fairen Hinweisen.** Mindestens drei Hinweise, jeder steht vor der Auflösung im Text oder Bild. Eine falsche
@@ -41,6 +50,7 @@ wie ein Manga mit mehr Text, und etwas, das wirklich japanisch ist (Kultur, Umga
   In Antworten der Fragen keine geschweiften Klammern.
 - Jedes Kanji hat eine Lesung in Hiragana. Auf Zähler und Sonderlesungen achten (一人, 二十日, 今朝, 何本).
 - Mindestens 15 Zeilen verlinken ein Grammatikthema (`concept`), jedes Thema nur einmal, möglichst andere als in den letzten Fällen.
+- Prahlerei bleibt höflich und einfach (ぼくは日本で一番いい探偵です。), damit sie zum Niveau passt.
 - Deutsch natürlich, aber nah am Satz. Die Zeitform innerhalb einer Szene nicht wechseln.
 
 ## Bilder
@@ -49,6 +59,14 @@ wie ein Manga mit mehr Text, und etwas, das wirklich japanisch ist (Kultur, Umga
   Dunkelheit mit Lichtkegel, Tempolinien, Geräusch (`sound`) wechseln.
 - Gleicher Filzstift, gleiche Rasterflächen. Alles Gezeichnete muss ohne Text erkennbar sein. Drinnen `indoors: true` (keine Straßenschuhe).
 - Neue Sprecher in `STORY_GUESTS`, neues Titelbild in `STORY_COVERS`. `figures.js` nur ergänzen; die sechs Figuren bleiben, wie sie sind.
+
+## Stimmen
+
+- Die Besetzung steht in `tools/story-voices.json`. Biji, Mariko und Geenen behalten ihre Stimme immer. Ein neuer Gast bekommt einen Eintrag unter `stimmen`
+  mit einer Stimme aus `frei`, die zu Alter und Art passt und im selben Fall nicht doppelt vorkommt. Wer wiederkommt, klingt wie beim ersten Mal.
+- `tone` an einer Zeile wechselt die Tonlage, soweit die Figur sie hat, etwa Mariko `genervt`, wenn Biji sich lobt, oder Geenen `feurig`. Sparsam, etwa jede achte Zeile.
+- Andere Stimmen als die aus der Datei nur, wenn ihre Regeln (`policy.md` im VOICEVOX-Paket) die Nutzung mit Namensnennung erlauben.
+- Du kannst die Clips nicht hören. Verlass dich auf die Lesungsprüfung des Werkzeugs und schreib in den Bericht nie, dass die Stimmen gut klingen.
 
 ## Ablauf
 
@@ -60,10 +78,14 @@ wie ein Manga mit mehr Text, und etwas, das wirklich japanisch ist (Kultur, Umga
      Niveau, Logik und eindeutige Antworten. Ergebnis je Fund: Fehler, Verbesserung oder optional, mit Vorschlag.
    - *Leser und Bildprüfung:* `szenen.png`, `kapitel-*.png` und `text.txt`. Passt jedes Bild zum Text, ist es erkennbar, trägt der Cliffhanger, geht der Fall auf,
      ist er spannend und witzig? Vergleich mit Fall 1.
+   - *Rollen:* beide sollen auch sagen, ob Biji sich als Held fühlt, Mariko erkennbar die Lösung findet und beides ohne Erklärung komisch ist.
    Alle Fehler beheben und die sinnvollen Verbesserungen übernehmen. Nach Fehlern im Lektorat das korrigierte `text.txt` noch einmal lesen lassen, bis keiner mehr gemeldet wird.
-4. Schrift: `pip install fonttools brotli`, `python3 tools/subset-font.py --check`. Fehlt etwas, die Quelle laden (Adresse im Kopf des Skripts) und ohne `--check` ausführen.
-5. `sw.js` Cache-Name, `app-version` in `index.html` (Minor), `CHANGELOG.md`, Anzahl der Geschichten in `CLAUDE.md`, Chronik unten.
-6. `node --test` und `node tools/smoke.mjs` müssen ohne Fehler durchlaufen.
+4. **Vertonung**, wenn der Text feststeht: `node tools/story-audio.mjs fall-N <Ordner außerhalb des Repos>`. Lädt beim ersten Mal VOICEVOX (2 GB) und braucht gut
+   zwei Minuten, also im Hintergrund starten; ein Abbruch schadet nicht, fertige Clips bleiben. Abweichende Lesungen mit `say` an der Zeile beheben, allgemeine
+   unter `lesungen`. Danach geänderte Zeilen neu vertonen (gleicher Befehl). Ohne vollständige Vertonung nicht veröffentlichen, sondern den Grund melden.
+5. Schrift: `pip install fonttools brotli`, `python3 tools/subset-font.py --check`. Fehlt etwas, die Quelle laden (Adresse im Kopf des Skripts) und ohne `--check` ausführen.
+6. `sw.js` Cache-Name, `app-version` in `index.html` (Minor), `CHANGELOG.md`, Anzahl der Geschichten in `CLAUDE.md`, Chronik unten.
+7. `node --test` und `node tools/smoke.mjs` müssen ohne Fehler durchlaufen.
 
 Titel und Beschreibung von Commit, Pull Request und Changelog verraten nichts: nur „Fall N: <deutscher Titel>“ und der Teaser. Eric liest mit.
 

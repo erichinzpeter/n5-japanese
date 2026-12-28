@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
@@ -8,6 +8,7 @@ const { storyText, storyKana, storyHtml, storyWords, chapterStarts, openChapters
 const { STORIES } = require('./data/stories.js');
 const { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = require('./scenes.js');
 const { FIGURES } = require('./figures.js');
+const { STORY_AUDIO } = require('./data/story-audio.js');
 const CONCEPTS = new Function(`${readFileSync(new URL('./data/concepts.js', import.meta.url), 'utf8')};return CONCEPTS`)();
 
 const markup = '{お[客|きゃく]さん|Gast}は[二|ふた]{つ}';
@@ -95,6 +96,14 @@ for (const story of STORIES) {
     assert.equal(starts.length, 6, 'Auftakt am Sonntag, dann Montag bis Freitag');
   });
 
+  // Wie storyClip in app.js: Eine geänderte Zeile braucht einen neuen Clip (tools/story-audio.mjs)
+  test(`${story.id}: jede Zeile ist eingesprochen`, () => {
+    const { credits, clips } = STORY_AUDIO[story.id];
+    const keys = story.parts.flatMap(p => p.lines || []).map(l => `${l.who || 'biji'}|${l.tone || ''}|${l.say || storyText(l.jp)}`);
+    assert.deepEqual([...new Set(keys)].sort(), Object.keys(clips).sort());
+    assert.ok(credits.length && credits.every(c => c.startsWith('VOICEVOX:')));
+  });
+
   test(`${story.id}: jedes Bild lässt sich zeichnen`, () => {
     for (const part of story.parts.filter(p => p.scene)) {
       const svg = sceneSvg(part);
@@ -104,6 +113,12 @@ for (const story of STORIES) {
     }
   });
 }
+
+test('alle Clips der Geschichten sind da, keiner liegt ungenutzt herum', () => {
+  const dir = new URL('./audio/geschichten/', import.meta.url);
+  assert.ok(existsSync(dir));
+  assert.deepEqual(readdirSync(dir).sort(), [...new Set(Object.values(STORY_AUDIO).flatMap(s => Object.values(s.clips)))].sort());
+});
 
 test('kein Schauplatz liegt ungenutzt herum, Unbekanntes wird gemeldet', () => {
   const used = new Set(STORIES.flatMap(s => s.parts.map(p => p.scene)));

@@ -104,6 +104,40 @@ try {
     const top = await page.locator('.story-chapter').nth(3).evaluate(e => e.getBoundingClientRect().top);
     expect(top > 60 && top < 200, `neues Kapitel nicht im Blick (${top})`);
   }));
+  // Clips laufen nacheinander, danach auch offline; ein fehlender Clip fällt auf die Gerätestimme zurück
+  queue.push(() => check('Vorlesen', async ({ context, page, report }) => {
+    await page.addInitScript(() => {
+      window.played = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (when) {
+        played.push(this.buffer.duration);
+        this.playbackRate.value = 16;
+        start.call(this, when, 0.06);
+      };
+      speechSynthesis.speak = u => played.push(u.text);
+    });
+    await openHome(page);
+    await page.waitForFunction(() => navigator.serviceWorker.controller);
+    await page.click('[data-nav="stories"]');
+    await page.click('#stories-content [data-story="fall-1"]');
+    if (!(await page.locator('#story-credits').innerText()).includes('VOICEVOX:')) report('Namensnennung der Stimmen fehlt');
+    await page.click('#story-play-btn');
+    await page.waitForFunction(() => played.length >= 4);
+    if (await page.locator('.story-line.is-spoken').count() !== 1) report('nicht genau eine Zeile markiert');
+    await page.click('#story-play-btn');
+    await page.waitForTimeout(400);
+    const stopped = await page.evaluate(() => played.length);
+    await page.waitForTimeout(600);
+    if (await page.evaluate(() => played.length) !== stopped) report('läuft nach Stopp weiter');
+    await context.setOffline(true);
+    await page.evaluate(() => { played.length = 0; clipBuffers.clear(); });
+    await page.locator('[data-clip]').first().click();
+    await page.waitForFunction(() => played.length === 1);
+    await page.locator('[data-clip]').last().click();   // noch nie gehört
+    await page.waitForFunction(() => played.length === 2);
+    const kinds = await page.evaluate(() => played.map(p => typeof p).join());
+    if (kinds !== 'number,string') report(`offline: ${kinds}`);
+  }));
   queue.push(() => check('Geschichten', async ({ page, state, report }) => {
     await page.clock.setFixedTime(new Date(2099, 0, 1));   // alle Kapitel offen
     await openHome(page);
