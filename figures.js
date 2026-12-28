@@ -3,7 +3,8 @@
 // headSvg('geenen', { face: 'angry' })                 → nur der Kopf
 //
 // Figur: Füße bei (0, 0), Höhe rund 195. Optionen:
-//   pose, face, view ('front' | 'side' | 'back'; side blickt nach rechts), flip (gespiegelt), talk (offener Mund), hold (Gegenstand)
+//   pose, face, view ('front' | 'side' | 'back'; side blickt nach rechts), flip (gespiegelt), talk (offener Mund), hold (Gegenstand),
+//   indoors (Pantoffeln statt Schuhen)
 
 const INK = 'var(--ink, #161412)';
 const PAPER = 'var(--paper, #fff)';
@@ -554,7 +555,9 @@ const HEELS = [
   () => stroke([[0, 0], [5, 4], [11.5, 5.5]], 4.2) + stroke([[-0.5, 0], [-1, 6.5]], 2.4),
   () => stroke([[0, 0], [4, 4.5], [10.5, 5]], 4.6) + stroke([[-0.5, 0], [-0.5, 6.5]], 2.4),
 ];
-function shoe([x, y], dir, angle, heels, foot) {
+const SLIPPER = () => shape([[-4, 0], [-3, -3], [4, -6], [12, -5], [15, -1], [14, 4], [5, 5], [-3, 4]], 2.8) + stroke([[4, -5], [2, 0], [4, 4]], 2.4);
+function shoe([x, y], dir, angle, heels, foot, indoors) {
+  if (indoors) return place(x, y, SLIPPER(), angle, dir);
   // Offene Schuhe trägt eine Figur immer paarweise
   const pick = heels ? HEELS : vary(80) > 0.5 ? SHOES.slice(-1) : SHOES.slice(0, -1);
   const n = Math.min(Math.floor((vary(20 + foot) + 1) / 2 * pick.length), pick.length - 1);
@@ -570,7 +573,7 @@ function drawArm(a, watch, holds) {
   return halo + stroke(a.line) + wrist + (a.hand ? place(x, y, HANDS[a.hand]((a.hand !== 'fist' ? [0, 1, 2, 3] : holds ? [0, 3, 4, 3] : [5, 0, 2, 4, 5, 3])[(drawing + (a.mirrored ? 1 : 0) + Math.round(Math.abs(x))) % (a.hand === 'fist' && !holds ? 6 : 4)]), a.mirrored ? -a.angle : a.angle, a.mirrored ? -1.05 : 1.05, a.hand === 'loose' ? -1 : 1.05) : '');
 }
 
-function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip = false, talk = false, hold, marks = [] } = {}) {
+function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip = false, talk = false, hold, marks = [], indoors = false } = {}) {
   const f = FIGURES[id];
   const p = f && POSES[pose] && { ...STANCES[(f.stance + (view === 'front' ? 0 : view === 'back' ? 2 : talk ? 3 : 1)) % 4], ...POSES[pose], ...MANNERS[id]?.[pose === 'stand' ? `stand/${talk ? 'talk' : view}` : pose] };
   if (!p || (hold && !HELD[hold]) || marks.some(m => !MARKS[m])) throw new Error(`Unbekannte Figur, Pose oder Gegenstand: ${id}/${pose}/${hold}`);
@@ -632,16 +635,22 @@ function figureMarkup(id, { pose = 'stand', face = 'happy', view = 'front', flip
   const legs = (p.desk && !p.upright ? [] : view === 'side' && !POSES[pose].legs ? (vary(74) > 0 ? TURNED : STEPPING) : p.legs).map(([points, dir, angle = 0], foot) => {
     const sway = t => (angle ? 0 : vary(30 + foot) * 3.5 * t + vary(33 + foot) * 2.2 * Math.sin(t * 3.1));
     const line = points.map(([x, t]) => [x + Math.sign(x) * (angle ? 0 : w * 0.4) + sway(t), hemY - 3 + t * (legHeight - lift + 3)]);
-    return stroke(line, 3.3) + shoe(line[line.length - 1], dir, angle, f.heels, foot);
+    return stroke(line, 3.3) + shoe(line[line.length - 1], dir, angle, f.heels, foot, indoors);
   }).join('');
   const all = place(p.shift || 0, lift, legs + `<g transform="rotate(${tilt} 0 -58)">${upper}</g>`) + place(p.shift || 0, f.tall ? -28 : 0, marks.filter(m => m === 'joy' || m === 'sweat').map(m => MARKS[m]()).join('')) + marks.filter(m => m !== 'joy' && m !== 'sweat').map(m => MARKS[m]()).join('');
   return flip ? `<g transform="scale(-1 1)">${all}</g>` : all;
 }
+
+// Derselbe Stift für die Schauplätze in scenes.js: with legt fest, wie die Striche zittern
+const FELT_PEN = {
+  with(name, draw) { drawing = hash(name); weight = 1; return draw(); },
+  stroke, fill, shape, black, sharp, oval, lines, place, INK, PAPER,
+};
 
 const svg = (label, viewBox, markup) => `<svg class="figure" style="overflow:visible" viewBox="${viewBox}" role="img" aria-label="${label}">${markup}</svg>`;
 const figureSvg = (id, options = {}) => svg(FIGURES[id]?.name, '-80 -206 160 212', figureMarkup(id, options));
 const headSvg = (id, options = {}) => svg(FIGURES[id]?.name, `${options.view === 'side' ? -55 : -52} -54 104 94`, headMarkup(id, options));
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { FIGURES, POSES, FACES, HELD, MARKS, figureMarkup, headMarkup, figureSvg, headSvg };
+  module.exports = { FELT_PEN, FIGURES, POSES, FACES, HELD, MARKS, figureMarkup, headMarkup, figureSvg, headSvg };
 }

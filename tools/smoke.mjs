@@ -99,6 +99,35 @@ try {
     await page.click('#modal-start-btn');
     await page.waitForSelector('#screen-session.active');
   }));
+  queue.push(() => check('Geschichten', async ({ page, state, report }) => {
+    await openHome(page);
+    const count = await page.evaluate(() => STORIES.length);
+    for (let i = 0; i < count; i++) {
+      state.where = `Geschichte ${i + 1}`;
+      await page.click('[data-nav="stories"]');
+      await page.locator('.story-card').nth(i).click();
+      await page.locator('.story-word').first().click();
+      const gloss = await page.locator('#story-gloss').boundingBox();
+      if (!gloss || gloss.y < 0 || gloss.y + gloss.height > 844) report('Worterklärung nicht auf dem Bildschirm');
+      await page.click('#story-gloss-close');
+      // Aus der Grammatikerklärung zurück an dieselbe Stelle
+      const concept = page.locator('.story-line .story-concept').last();
+      await concept.scrollIntoViewIfNeeded();
+      const before = await page.evaluate(() => scrollY);
+      await concept.click();
+      await page.waitForSelector('#screen-concept-detail.active');
+      await page.goBack();
+      await page.waitForSelector('#screen-story.active');
+      if (Math.abs(await page.evaluate(() => scrollY) - before) > 5) report('Leseposition verloren');
+      while (await page.locator('.story-option:enabled').count()) {
+        if (await page.locator('.story-end').count()) report('Ende vor der letzten Antwort sichtbar');
+        await page.locator('.story-option:enabled').first().click();
+      }
+      await page.waitForSelector('.story-end');
+      await page.click('#story-home-btn');
+      if (!(await page.locator('.story-card').nth(i).innerText()).includes('Gelesen')) report('nicht als gelesen vermerkt');
+    }
+  }));
   queue.push(() => check('Rundenende', async ({ page, report }) => {
     await openHome(page);
     const names = new Set();

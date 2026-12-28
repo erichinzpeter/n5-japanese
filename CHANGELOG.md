@@ -4,6 +4,18 @@
 
 ---
 
+## [3.37.0] — 2026-12-28
+
+### Neu
+
+- **Geschichten.** Eigener Bereich in der unteren Leiste. Fall 1 ist ein Krimi mit Biji und Mariko in einem alten Gasthaus, erzählt wie ein Manga mit mehr Text. Unterstrichene Wörter lassen sich antippen, jede Zeile lässt sich übersetzen und vorlesen, und die Grammatik im Satz führt zur passenden Erklärung. Mitten im Fall muss man einen Verdacht äußern, bevor es weitergeht, drei weitere stehen am Ende. Ein Abschnitt erklärt den kulturellen Hintergrund.
+
+### Behoben
+
+- **Einheitliche Schrift.** Rund 180 Kanji der Lerntexte fehlten in der eingebetteten Schrift und erschienen in einer anderen.
+
+---
+
 ## [3.36.0] — 2026-12-27
 
 ### Neu

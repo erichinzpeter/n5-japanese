@@ -30,6 +30,8 @@ const ONBOARD_KEY = 'n5_onboarded';
 const SENTENCE_TOPIC_KEY = 'n5_sentence_topic';
 const RATING_HINT_KEY = 'n5_rating_hint_seen';
 const AUDIO_OFF_KEY = 'n5_audio_off';
+const STORIES_KEY = 'n5_stories';           // { [id]: { answers: { [Teil]: Auswahl }, isDone } }
+const FURIGANA_OFF_KEY = 'n5_furigana_off';
 
 // A new service worker activated while the user was mid-session: reload is
 // deferred until the next home visit so it never interrupts a running round.
@@ -347,8 +349,8 @@ function buildRound(deck, size) {
 
 // ===== SCREEN NAVIGATION =====
 // Zurück-Geste und Browser-Zurück gehen eine Ebene hoch, statt die App zu verlassen:
-// Start = 0, Startdialog und Unterseiten = 1, Grammatikthema = 2.
-const screenDepth = name => name === 'home' ? 0 : name === 'concept-detail' ? 2 : 1;
+// Start = 0, Startdialog und Unterseiten = 1, Grammatikthema und Geschichte = 2.
+const screenDepth = name => name === 'home' ? 0 : name === 'concept-detail' || name === 'story' ? 2 : 1;
 
 function syncHistory(depth) {
   const current = history.state?.depth || 0;
@@ -364,11 +366,14 @@ function handlePopState() {
   if (depth >= shown) return;
   if (isModalOpen) { closeStartModal(); return; }
   cancelSpeech();
-  if (depth === 1) leaveConceptDetail();
-  else renderHome();
+  if (depth === 0) renderHome();
+  else if (document.getElementById('screen-story').classList.contains('active')) renderStoriesScreen();
+  else leaveConceptDetail();
 }
 
 function showScreen(name) {
+  stopStoryPlayback();
+  document.getElementById('story-gloss').classList.add('hidden');
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(`screen-${name}`).classList.add('active');
   window.scrollTo(0, 0);
@@ -377,12 +382,13 @@ function showScreen(name) {
   if (name === 'done') document.querySelector('.done-title').focus();
 }
 
-// Bottom nav is visible only on the three top-level destinations.
+// Bottom nav is visible only on the top-level destinations.
 function updateTabbar(name) {
   const bar = document.getElementById('tabbar');
   if (!bar) return;
   const navName =
     name === 'list' ? 'list' :
+    name === 'stories' ? 'stories' :
     (name === 'concepts' || name === 'concept-detail') ? 'concepts' :
     name === 'home' ? 'home' : null;
   bar.classList.toggle('tabbar--hidden', navName === null);
@@ -1564,12 +1570,14 @@ function speakJapanese(text) {
   speakViaTTS(text);
 }
 
-function speakViaTTS(text) {
+function speakViaTTS(text, { pitch = 1, onEnd } = {}) {
   const synth = window.speechSynthesis;
   if (!synth) return;
   const utt = new SpeechSynthesisUtterance(text);
   utt.lang = 'ja-JP';
   utt.rate = 0.9;
+  utt.pitch = pitch;
+  if (onEnd) utt.onend = onEnd;
   // Pin an actual Japanese voice so a non-JP default voice can't mangle the kana.
   if (!jaVoice) pickJaVoice();
   if (jaVoice) utt.voice = jaVoice;
@@ -2094,6 +2102,7 @@ function openConceptDetail(id) {
   cancelSpeech();
   state.conceptsScrollTop = window.scrollY;
   state.isConceptFromSearch = document.getElementById('screen-list').classList.contains('active');
+  state.isConceptFromStory = document.getElementById('screen-story').classList.contains('active');
   showScreen('concept-detail');
   document.getElementById('concept-detail-title').textContent = c.title;
   document.getElementById('concept-detail-content').innerHTML =
@@ -2108,6 +2117,7 @@ function openConceptDetail(id) {
 function leaveConceptDetail() {
   cancelSpeech();
   if (state.isConceptFromSearch) { showScreen('list'); return; }
+  if (state.isConceptFromStory) { showScreen('story'); window.scrollTo(0, state.conceptsScrollTop || 0); return; }
   renderConceptsScreen();
   window.scrollTo(0, state.conceptsScrollTop || 0);
 }
@@ -2150,6 +2160,222 @@ function renderConceptsScreen() {
   document.getElementById('concepts-content').innerHTML = html.join('');
 }
 
+// ===== GESCHICHTEN =====
+// Bildfolge aus data/stories.js: Bild (scenes.js), darunter die Zeilen. Jede Figur hat ihre eigene Stimmhöhe.
+const STORY_VOICES = {
+  biji: { pitch: 1, name: 'ビジー' },
+  mariko: { pitch: 1.3, name: 'マリコ' },
+  geenen: { pitch: 0.6, name: 'ゲーネン' },
+  maehner: { pitch: 0.8, name: 'メーナー' },
+  braun: { pitch: 1.2, name: 'ブラウン' },
+  nakayama: { pitch: 0.75, name: '中山' },
+  cat: { pitch: 1.8, name: '猫' },
+};
+let openStory = null;
+let storyPlayback = null;   // Kennung des laufenden Vorlesens; null = steht
+
+function loadStoryProgress() {
+  try { return JSON.parse(localStorage.getItem(STORIES_KEY)) || {}; } catch { return {}; }
+}
+function saveStoryProgress(id, progress) {
+  localStorage.setItem(STORIES_KEY, JSON.stringify({ ...loadStoryProgress(), [id]: progress }));
+}
+const storyAnswers = story => loadStoryProgress()[story.id]?.answers || {};
+
+function renderStoriesScreen() {
+  showScreen('stories');
+  cancelSpeech();
+  const progress = loadStoryProgress();
+  document.getElementById('stories-content').innerHTML = STORIES.map(s => {
+    const status = progress[s.id]?.isDone ? 'Gelesen' : Object.keys(progress[s.id]?.answers || {}).length ? 'Angefangen' : 'Neu';
+    return `<button class="story-card" type="button" data-story="${escHtml(s.id)}">
+      <span class="story-card-cover" aria-hidden="true">${s.cover === 'cat' ? catSvg() : ''}</span>
+      <span class="story-card-main">
+        <span class="story-card-meta">${escHtml(s.number)} · ${status}</span>
+        <span class="story-card-title" lang="ja">${storyHtml(s.title)}</span>
+        <span class="story-card-de">${escHtml(s.titleDe)}</span>
+        <span class="story-card-teaser">${escHtml(s.teaser)}</span>
+      </span>
+    </button>`;
+  }).join('');
+}
+
+function showStory(id) {
+  openStory = STORIES.find(s => s.id === id);
+  if (!openStory) return;
+  document.getElementById('story-number').textContent = openStory.number;
+  renderStoryContent();
+  showScreen('story');
+}
+
+const SPEAKER_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>';
+
+const conceptChip = id => {
+  const c = CONCEPTS.find(x => x.id === id);
+  return c ? `<button type="button" class="story-concept" data-concept="${escHtml(id)}" aria-label="Grammatik erklären: ${escHtml(c.title)}">${escHtml(c.title)}</button>` : '';
+};
+
+function storyLineHtml(line) {
+  const voice = STORY_VOICES[line.who || 'biji'];
+  const avatar = !line.who ? '' : `<span class="story-avatar" aria-hidden="true">${line.who === 'cat' ? catSvg.head() : headSvg(line.who, { face: 'happy' })}</span>`;
+  return `<div class="story-line ${line.who ? `story-line--talk story-line--${line.who}` : 'story-line--tell'}${line.loud ? ' story-line--loud' : ''}">
+    ${avatar}
+    <div class="story-bubble">
+      ${line.who ? `<span class="story-who" lang="ja">${voice.name}</span>` : ''}
+      <p class="story-jp" lang="ja">${storyHtml(line.jp)}</p>
+      <p class="story-de" hidden>${escHtml(line.de)}</p>
+      <div class="story-line-tools">
+        <button type="button" class="story-mini" data-speak="${escHtml(line.say || storyText(line.jp))}" data-pitch="${voice.pitch}" aria-label="Zeile vorlesen">${SPEAKER_ICON}</button>
+        <button type="button" class="story-mini" data-translate aria-expanded="false" aria-label="Übersetzung">DE</button>
+        ${line.concept ? conceptChip(line.concept) : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function storyQuizHtml(quiz, index, answer) {
+  const isAnswered = answer !== undefined;
+  const options = quiz.options.map((o, i) => {
+    const mark = !isAnswered ? '' : o.isRight ? ' is-right' : i === answer ? ' is-wrong' : '';
+    return `<button type="button" class="story-option${mark}" lang="ja" data-quiz="${index}" data-option="${i}"${isAnswered ? ' disabled' : ''}>${storyHtml(o.jp)}</button>`;
+  }).join('');
+  const result = !isAnswered ? '' : `<div class="story-result" role="status">
+    <strong>${quiz.options[answer].isRight ? 'Richtig.' : 'Nicht ganz.'}</strong> ${escHtml(quiz.explanation)}
+    ${quiz.concept ? `<div class="story-line-tools">${conceptChip(quiz.concept)}</div>` : ''}
+  </div>`;
+  return `<section class="story-quiz" id="story-quiz-${index}">
+    <div class="story-quiz-label">${escHtml(quiz.label)}</div>
+    <p class="story-quiz-question" lang="ja">${storyHtml(quiz.question)}</p>
+    <p class="story-quiz-de">${escHtml(quiz.questionDe)}</p>
+    <div class="story-options">${options}</div>
+    ${result}
+  </section>`;
+}
+
+function storyPartHtml(part, index, answers) {
+  if (part.heading) return `<h3 class="story-chapter"><span lang="ja">${storyHtml(part.heading)}</span><small>${escHtml(part.de)}</small></h3>`;
+  if (part.quiz) return storyQuizHtml(part.quiz, index, answers[index]);
+  return `<section class="story-panel"><div class="story-picture">${sceneSvg(part)}</div>${part.lines.map(storyLineHtml).join('')}</section>`;
+}
+
+function storyEndHtml(story, answers) {
+  const { right, total } = storyScore(story, answers);
+  const words = storyWords(story).map(w => `<li><span lang="ja"><b>${escHtml(w.word)}</b>${w.kana === w.word ? '' : ` ${escHtml(w.kana)}`}</span><span>${escHtml(w.meaning)}</span></li>`).join('');
+  return `<div class="story-end">
+    <div class="story-end-mark" lang="ja">おわり</div>
+    <p class="story-end-score">${right} von ${total} Fragen richtig</p>
+    <h3>Was dahintersteckt</h3>
+    ${story.notes.map(n => `<div class="story-note"><b lang="ja">${storyHtml(n.jp)}</b><p>${escHtml(n.de)}</p></div>`).join('')}
+    <details class="story-words"><summary>Wörter der Geschichte</summary><ul>${words}</ul></details>
+    <button type="button" class="done-btn done-btn--primary" id="story-home-btn">Zu den Geschichten</button>
+    <button type="button" class="done-btn" id="story-restart-btn">Noch einmal von vorn</button>
+  </div>`;
+}
+
+function renderStoryContent() {
+  const answers = storyAnswers(openStory);
+  const count = visibleParts(openStory, answers);
+  const isDone = count === openStory.parts.length && Object.keys(answers).length > 0 && !openStory.parts.some((p, i) => p.quiz && answers[i] === undefined);
+  const el = document.getElementById('story-content');
+  el.classList.toggle('no-furigana', localStorage.getItem(FURIGANA_OFF_KEY) === '1');
+  el.innerHTML = `<div class="story-title"><h1 lang="ja">${storyHtml(openStory.title)}</h1><p>${escHtml(openStory.titleDe)}</p></div>
+    ${openStory.parts.slice(0, count).map((p, i) => storyPartHtml(p, i, answers)).join('')}
+    ${isDone ? storyEndHtml(openStory, answers) : ''}`;
+  const furigana = document.getElementById('story-furigana-btn');
+  furigana.setAttribute('aria-pressed', String(!el.classList.contains('no-furigana')));
+}
+
+// Neue Teile kommen unten dazu; was schon gelesen ist, bleibt samt aufgeklappter Übersetzungen stehen.
+function answerStoryQuiz(index, option) {
+  const answers = { ...storyAnswers(openStory), [index]: option };
+  if (Object.hasOwn(storyAnswers(openStory), index)) return;
+  const isDone = openStory.parts.every((p, i) => !p.quiz || answers[i] !== undefined);
+  saveStoryProgress(openStory.id, { answers, isDone });
+  const count = visibleParts(openStory, answers);
+  const html = openStory.parts.slice(index + 1, count).map((p, i) => storyPartHtml(p, index + 1 + i, answers)).join('');
+  document.getElementById(`story-quiz-${index}`).outerHTML = storyQuizHtml(openStory.parts[index].quiz, index, option) + html + (isDone ? storyEndHtml(openStory, answers) : '');
+}
+
+function showStoryGloss(button) {
+  const { word, kana, meaning } = button.dataset;
+  const el = document.getElementById('story-gloss');
+  el.innerHTML = `<div class="story-gloss-text"><b lang="ja">${escHtml(word)}</b>${kana === word ? '' : ` <span lang="ja">${escHtml(kana)}</span>`}<div>${escHtml(meaning)}</div></div>
+    <button type="button" class="story-mini" data-speak="${escHtml(kana)}" aria-label="Aussprache anhören">${SPEAKER_ICON}</button><button type="button" class="story-mini" id="story-gloss-close" aria-label="Schließen">×</button>`;
+  el.classList.remove('hidden');
+}
+
+// ===== Vorlesen am Stück =====
+function stopStoryPlayback() {
+  if (!storyPlayback) return;
+  storyPlayback = null;
+  cancelSpeech();
+  document.querySelectorAll('.story-line.is-spoken').forEach(el => el.classList.remove('is-spoken'));
+  document.getElementById('story-play-btn').textContent = '▶ Vorlesen';
+}
+
+// Beginnt bei der obersten Zeile, die gerade zu sehen ist, und läuft bis zur nächsten Frage
+function startStoryPlayback() {
+  const top = document.querySelector('.story-header').getBoundingClientRect().bottom;
+  const lines = [...document.querySelectorAll('#story-content .story-line')];
+  const from = lines.findIndex(l => l.getBoundingClientRect().top >= top - 4);
+  if (from < 0) return;
+  const run = storyPlayback = {};
+  document.getElementById('story-play-btn').textContent = '■ Stopp';
+  const play = i => {
+    if (storyPlayback !== run) return;
+    lines[i - 1]?.classList.remove('is-spoken');
+    const isPanelEnd = i > from && !lines[i - 1].nextElementSibling;
+    if (!lines[i] || (isPanelEnd && lines[i - 1].closest('.story-panel').nextElementSibling?.matches('.story-quiz'))) { stopStoryPlayback(); return; }
+    lines[i].classList.add('is-spoken');
+    const { bottom, top: lineTop } = lines[i].getBoundingClientRect();
+    if (bottom > window.innerHeight - 20 || lineTop < top) lines[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const { speak, pitch } = lines[i].querySelector('[data-speak]').dataset;
+    speakViaTTS(speak, { pitch: Number(pitch), onEnd: () => play(i + 1) });
+  };
+  play(from);
+}
+
+function initStoryEvents() {
+  document.getElementById('stories-back-btn').addEventListener('click', renderHome);
+  document.getElementById('story-back-btn').addEventListener('click', renderStoriesScreen);
+  document.getElementById('stories-content').addEventListener('click', e => {
+    const card = e.target.closest('[data-story]');
+    if (card) showStory(card.dataset.story);
+  });
+  const playBtn = document.getElementById('story-play-btn');
+  playBtn.hidden = !window.speechSynthesis;
+  playBtn.addEventListener('click', () => (storyPlayback ? stopStoryPlayback() : startStoryPlayback()));
+  document.getElementById('story-furigana-btn').addEventListener('click', e => {
+    const isOff = document.getElementById('story-content').classList.toggle('no-furigana');
+    localStorage.setItem(FURIGANA_OFF_KEY, isOff ? '1' : '0');
+    e.currentTarget.setAttribute('aria-pressed', String(!isOff));
+  });
+  document.getElementById('story-gloss').addEventListener('click', e => {
+    if (e.target.closest('#story-gloss-close')) document.getElementById('story-gloss').classList.add('hidden');
+  });
+  document.getElementById('story-content').addEventListener('click', e => {
+    const option = e.target.closest('[data-option]');
+    if (option) { answerStoryQuiz(Number(option.dataset.quiz), Number(option.dataset.option)); return; }
+    const word = e.target.closest('.story-word');
+    if (word) { showStoryGloss(word); return; }
+    const concept = e.target.closest('[data-concept]');
+    if (concept) { openConceptDetail(concept.dataset.concept); return; }
+    const translate = e.target.closest('[data-translate]');
+    if (translate) {
+      const de = translate.closest('.story-bubble').querySelector('.story-de');
+      de.hidden = !de.hidden;
+      translate.setAttribute('aria-expanded', String(!de.hidden));
+      return;
+    }
+    if (e.target.closest('#story-home-btn')) renderStoriesScreen();
+    if (e.target.closest('#story-restart-btn')) {
+      saveStoryProgress(openStory.id, { answers: {}, isDone: true });
+      renderStoryContent();
+      window.scrollTo(0, 0);
+    }
+  });
+}
+
 // ===== EVENTS =====
 function initEvents() {
   // Delegated audio: capture phase so tapping a 🔊 button doesn't also flip the
@@ -2158,7 +2384,9 @@ function initEvents() {
     const el = e.target.closest('[data-speak]');
     if (!el) return;
     e.stopPropagation();
-    speakJapanese(el.dataset.speak);
+    stopStoryPlayback();
+    if (el.dataset.pitch) speakViaTTS(el.dataset.speak, { pitch: Number(el.dataset.pitch) });
+    else speakJapanese(el.dataset.speak);
   }, true);
 
   document.addEventListener('keydown', e => {
@@ -2308,6 +2536,7 @@ function initEvents() {
     tab.addEventListener('click', () => {
       switch (tab.dataset.nav) {
         case 'home':     renderHome(); break;
+        case 'stories':  renderStoriesScreen(); break;
         case 'list':     showListScreen(); break;
         case 'concepts': renderConceptsScreen(); break;
       }
@@ -2318,6 +2547,7 @@ function initEvents() {
     renderHome();
   });
   document.getElementById('concept-detail-back-btn').addEventListener('click', leaveConceptDetail);
+  initStoryEvents();
   window.addEventListener('popstate', handlePopState);
 
   // List back button
@@ -2436,6 +2666,7 @@ function initEvents() {
 
 // ===== INIT =====
 function init() {
+  history.scrollRestoration = 'manual';   // showScreen setzt die Position selbst
   initEvents();
   initSpeech();
   // Warm the TTS engine on the first user gesture (autoplay policy requires one).

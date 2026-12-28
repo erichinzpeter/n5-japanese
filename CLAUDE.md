@@ -14,7 +14,7 @@ git push origin main     # deployed automatisch via GitHub Pages, sofern die CI 
 
 - `app.js`       — gesamte App-Logik (~1700 Zeilen, keine Abhängigkeiten)
 - `style.css`    — alle Styles; CSS-Variablen stehen ganz oben (~2600 Zeilen)
-- `index.html`   — 4 Screens (home, session, done, list); kein Templating
+- `index.html`   — 8 Screens (home, session, done, list, stories, story, concepts, concept-detail); kein Templating
 - `sw.js`        — Service Worker für PWA-Offline; Cache-Name bei Änderungen bumpen
 - `manifest.json`— PWA-Metadaten (Name, Icons, Theme-Color)
 - `pos.js`       — posCategory: pos-String → Deck-Kategorie (pure module, `node --test`)
@@ -29,6 +29,10 @@ git push origin main     # deployed automatisch via GitHub Pages, sofern die CI 
 - `data/adjsentences.js` — `const ADJ_SENTENCES` (40 Einträge)
 - `data/verbsentences.js` — `const VERB_SENTENCES` (72 Einträge)
 - `figures.js`   — die sechs Figuren der Geschichten als gezeichnete SVG-Strichmännchen: Figur, Pose, Gesicht, Ansicht, Gegenstand (pure module, `node --test`; in der App am Rundenende und in der Einführung)
+- `scenes.js`    — Schauplätze der Geschichten als gezeichnete Manga-Bilder, mit dem Stift aus `figures.js` (pure module, `node --test`)
+- `story.js`     — Auszeichnung der Geschichtentexte: Lesungen, antippbare Wörter, sichtbare Teile, Auswertung (pure module, `node --test`)
+- `data/stories.js` — `const STORIES` (1 Geschichte; Format steht im Dateikopf)
+- `tools/subset-font.py` — Schrift um fehlende Zeichen ergänzen; nach neuen Texten mit `--check` prüfen
 - `furigana.js`  — Lesung eines Kanji im Beispielsatz per Ausrichtung von Satz und Kana-Zeile (pure module, `node --test`)
 - `data/kanji.js`    — const KANJI (170 Einträge)
 - `data/vocab.js`    — const VOCAB (1029 Einträge: 433 easy / 596 adv)
