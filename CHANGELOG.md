@@ -4,6 +4,29 @@
 
 ---
 
+## [3.37.0] — 2026-12-28
+
+### Neu
+
+- **Geschichten.** Eigener Bereich in der unteren Leiste. Fall 1 ist ein Krimi mit Biji und Mariko in einem alten Gasthaus, erzählt wie ein Manga mit mehr Text. Unterstrichene Wörter lassen sich antippen, jede Zeile lässt sich übersetzen und vorlesen, und die Grammatik im Satz führt zur passenden Erklärung. Mitten im Fall muss man einen Verdacht äußern, bevor es weitergeht, drei weitere stehen am Ende. Ein Abschnitt erklärt den kulturellen Hintergrund.
+- **Jeden Tag ein Kapitel.** Neue Fälle erscheinen sonntags mit dem Auftakt, von Montag bis Freitag kommt täglich ein Kapitel dazu. Ein Punkt am Tab zeigt, dass eines wartet, und die Geschichte öffnet dann an dieser Stelle. Alle früheren Fälle bleiben in der Liste. Fall 1 ist sofort ganz lesbar.
+- **Geschichten auf der Startseite.** Die aktuelle Geschichte steht dort, wo bisher das Kanji des Tages war, und öffnet beim nächsten ungelesenen Kapitel.
+
+### Behoben
+
+- **Einheitliche Schrift.** Rund 180 Kanji der Lerntexte fehlten in der eingebetteten Schrift und erschienen in einer anderen.
+
+---
+
+## [3.36.0] — 2026-12-27
+
+### Neu
+
+- **Sechs Figuren in der App.** Biji, Mariko, Geenen, Mähner, Braun und Nakayama begleiten das Rundenende, mit ihrem Namen in Kana oder Kanji: Jubel bei fehlerfreier Runde, sonst ein Winken, und eine Tasse, wenn nichts fällig ist. Biji begrüßt beim ersten Start.
+- **Rundenende auf kleinen Bildschirmen und im Querformat** passt ohne Scrollen auf den Bildschirm.
+
+---
+
 ## [3.35.0] — 2026-12-26
 
 ### Neu

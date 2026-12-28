@@ -39,8 +39,10 @@
 
     <div id="onboard-panel" class="onboard-panel hidden">
       <button class="onboard-close" id="onboard-close" aria-label="Schließen">×</button>
-      <div class="onboard-kanji" aria-hidden="true">始</div>
-      <h2 class="onboard-title">So lernst du hier</h2>
+      <div class="onboard-head">
+        <div id="onboard-figure" class="figure-tile" aria-hidden="true"></div>
+        <h2 class="onboard-title">So lernst du hier</h2>
+      </div>
       <ul class="onboard-points">
         <li><span class="onboard-num">1</span><span>Karte ansehen, umdrehen, ehrlich bewerten.</span></li>
         <li><span class="onboard-num">2</span><span>20 Karten pro Runde. Jeden Tag ein bisschen.</span></li>
@@ -49,10 +51,10 @@
       <button id="onboard-start" class="onboard-start">Los geht's</button>
     </div>
 
-    <div class="deck-label">Kanji des Tages</div>
-    <div id="kotd-card" class="kotd-card" role="button" tabindex="0" aria-label="Kanji des Tages im Detail ansehen">
+    <div class="deck-label">Geschichten</div>
+    <button id="home-story" class="home-story" type="button">
       <!-- filled by JS -->
-    </div>
+    </button>
 
     <div class="deck-label">Lernkarten</div>
     <div class="deck-grid">
@@ -103,7 +105,7 @@
     </div>
 
     <div class="home-footer">
-      <div class="app-version">v3.35.0</div>
+      <div class="app-version">v3.37.0</div>
     </div>
   </div>
 
@@ -171,7 +173,7 @@
   <!-- SCREEN: DONE -->
   <div id="screen-done" class="screen">
     <div class="done-wrap">
-      <div class="done-kanji">完</div>
+      <figure id="done-figure" class="done-figure"></figure>
       <h2 class="done-title" tabindex="-1">Session abgeschlossen</h2>
       <div class="done-stats" id="done-stats">
         <!-- filled by JS -->
@@ -203,6 +205,26 @@
     </div>
     <div class="list-divider"></div>
     <div id="list-content" class="list-content"></div>
+  </div>
+
+  <!-- SCREEN: STORIES (list) -->
+  <div id="screen-stories" class="screen">
+    <div class="list-header">
+      <button id="stories-back-btn" class="list-back-btn" aria-label="Zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
+      <h2 class="list-title">Geschichten</h2>
+    </div>
+    <div id="stories-content" class="stories-content"></div>
+  </div>
+
+  <!-- SCREEN: STORY (reader) -->
+  <div id="screen-story" class="screen">
+    <div class="list-header story-header">
+      <button id="story-back-btn" class="list-back-btn" aria-label="Zurück zu den Geschichten"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
+      <h2 class="list-title" id="story-number"></h2>
+      <button id="story-furigana-btn" class="story-tool" type="button" aria-pressed="true">ふりがな</button>
+      <button id="story-play-btn" class="story-tool" type="button">▶ Vorlesen</button>
+    </div>
+    <div id="story-content" class="story-content"></div>
   </div>
 
   <!-- SCREEN: CONCEPTS (list) -->
@@ -281,11 +303,19 @@
     </div>
   </div>
 
-  <!-- Persistent bottom navigation (home / list / concepts) -->
+  <!-- Worterklärung der Geschichten. Außerhalb der Screens: deren Animation würde position: fixed aushebeln. -->
+  <div id="story-gloss" class="story-gloss hidden" role="status" aria-live="polite"></div>
+
+  <!-- Persistent bottom navigation (home / stories / list / concepts) -->
   <nav class="tabbar tabbar--hidden" id="tabbar" aria-label="Hauptnavigation">
     <button class="tab" data-nav="home" type="button">
       <svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="13" height="12" rx="2"/><path d="M8 4h12a1 1 0 0 1 1 1v11"/></svg>
       <span>Lernen</span>
+    </button>
+    <button class="tab" data-nav="stories" type="button">
+      <svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M12 4l-2 9M3 13h18M14 13l1 7"/></svg>
+      <span>Geschichten</span>
+      <span id="stories-badge" class="tab-badge" role="img" aria-label="Neues Kapitel" hidden></span>
     </button>
     <button class="tab" data-nav="list" type="button">
       <svg class="tab-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.1"/><circle cx="4" cy="12" r="1.1"/><circle cx="4" cy="18" r="1.1"/></svg>
@@ -315,6 +345,10 @@
   <script src="dictionary-search.js"></script>
   <script src="pos.js"></script>
   <script src="srs.js"></script>
+  <script src="figures.js"></script>
+  <script src="scenes.js"></script>
+  <script src="data/stories.js"></script>
+  <script src="story.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -5,30 +5,9 @@
 //
 // Braucht playwright-core oder playwright (über NODE_PATH). BROWSER_CHANNEL=chrome nimmt das
 // installierte Chrome.
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { extname, join, normalize } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { chromium, startServer } from './browser.mjs';
 
-const require = createRequire(import.meta.url);
-const loadPlaywright = () => {
-  try { return require('playwright-core'); } catch { return require('playwright'); }
-};
-const { chromium } = loadPlaywright();
-
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
-  '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg' };
-const server = createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
-  try {
-    const body = await readFile(join(ROOT, path.endsWith('/') ? path + 'index.html' : path));
-    res.writeHead(200, { 'Content-Type': TYPES[extname(path)] || 'text/html' }).end(body);
-  } catch { res.writeHead(404).end(); }
-});
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const url = `http://127.0.0.1:${server.address().port}/`;
+const { server, url } = await startServer();
 
 const problems = [];
 const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL });
@@ -98,6 +77,75 @@ try {
     await page.click('.deck-card[data-deck="kanji"]');
     await page.click('#modal-start-btn');
     await page.waitForSelector('#screen-session.active');
+  }));
+  // Kapitel erscheinen täglich: am dritten Tag sind drei zu sehen, am vierten steht der Punkt wieder am Tab
+  queue.push(() => check('Freischalten', async ({ page, report }) => {
+    const expect = (isOk, text) => { if (!isOk) report(text); };
+    const open = async day => {
+      await page.clock.setFixedTime(new Date(2027, 0, day, 7));
+      await openHome(page);
+      await page.evaluate(() => { STORIES[0].start = '2027-01-03'; updateStoryBadge(); });
+      return page.locator('#stories-badge').isVisible();
+    };
+    const badge = [await open(2)];
+    await page.click('[data-nav="stories"]');
+    expect(!await page.locator('#stories-content [data-story="fall-1"]').count(), 'vor dem Start sichtbar');
+    badge.push(await open(5));
+    await page.click('#home-story');
+    expect(await page.locator('.story-chapter').count() === 3, 'nicht drei Kapitel am dritten Tag');
+    await page.locator('.story-option:enabled').first().click();
+    expect((await page.locator('.story-next').innerText()).includes('Kapitel 4'), 'Hinweis auf morgen fehlt');
+    expect(await page.locator('.story-chapter').count() === 3, 'Antwort öffnet ein gesperrtes Kapitel');
+    badge.push(await open(5), await open(6));
+    expect(badge.join() === 'false,true,false,true', `Punkt am Tab: ${badge}`);
+    await page.click('[data-nav="stories"]');
+    expect((await page.locator('#stories-content [data-story="fall-1"]').innerText()).includes('Kapitel 4 von 5 wartet'), 'neues Kapitel nicht angekündigt');
+    await page.click('#stories-content [data-story="fall-1"]');
+    const top = await page.locator('.story-chapter').nth(3).evaluate(e => e.getBoundingClientRect().top);
+    expect(top > 60 && top < 200, `neues Kapitel nicht im Blick (${top})`);
+  }));
+  queue.push(() => check('Geschichten', async ({ page, state, report }) => {
+    await page.clock.setFixedTime(new Date(2099, 0, 1));   // alle Kapitel offen
+    await openHome(page);
+    for (const id of await page.evaluate(() => STORIES.map(s => s.id))) {
+      state.where = `Geschichte ${id}`;
+      const card = page.locator(`#stories-content [data-story="${id}"]`);
+      await page.click('[data-nav="stories"]');
+      await card.click();
+      await page.locator('.story-word').first().click();
+      const gloss = await page.locator('#story-gloss').boundingBox();
+      if (!gloss || gloss.y < 0 || gloss.y + gloss.height > 844) report('Worterklärung nicht auf dem Bildschirm');
+      await page.click('#story-gloss-close');
+      // Aus der Grammatikerklärung zurück an dieselbe Stelle
+      const concept = page.locator('.story-line .story-concept').last();
+      await concept.scrollIntoViewIfNeeded();
+      const before = await page.evaluate(() => scrollY);
+      await concept.click();
+      await page.waitForSelector('#screen-concept-detail.active');
+      await page.goBack();
+      await page.waitForSelector('#screen-story.active');
+      if (Math.abs(await page.evaluate(() => scrollY) - before) > 5) report('Leseposition verloren');
+      while (await page.locator('.story-option:enabled').count()) {
+        if (await page.locator('.story-end').count()) report('Ende vor der letzten Antwort sichtbar');
+        await page.locator('.story-option:enabled').first().click();
+      }
+      await page.waitForSelector('.story-end');
+      await page.click('#story-home-btn');
+      if (!(await card.innerText()).includes('Gelesen')) report('nicht als gelesen vermerkt');
+    }
+  }));
+  queue.push(() => check('Rundenende', async ({ page, report }) => {
+    await openHome(page);
+    const names = new Set();
+    for (let i = 0; i < 60 && names.size < 6; i++) {
+      names.add(await page.evaluate(n => {
+        state.stats = { nochmal: n % 2, richtig: 10 };
+        renderDone();
+        return document.querySelector('#done-figure figcaption').textContent;
+      }, i));
+      if (!await page.locator('#done-figure svg path').count()) report('Figur fehlt');
+    }
+    if (names.size < 6) report(`nur ${names.size} Figuren gesehen`);
   }));
   const worker = async () => { while (queue.length) await queue.shift()(); };
   await Promise.all(Array.from({ length: 3 }, worker));
