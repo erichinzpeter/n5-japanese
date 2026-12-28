@@ -2,7 +2,7 @@
 // sceneSvg({ scene: 'alcove', cast: [{ id: 'biji', pose: 'point', x: 66, size: 0.74 }] })
 // Bildfläche 360 × 230. cast: Optionen von figureMarkup plus x, y (Füße), size, behind (vor der Figur liegt noch etwas).
 
-const { SCENES, sceneSvg, catSvg } = (() => {
+const { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = (() => {
   const isNode = typeof module !== 'undefined' && module.exports;
   const pen = isNode ? require('./figures.js').FELT_PEN : FELT_PEN;
   const drawFigure = isNode ? require('./figures.js').figureMarkup : figureMarkup;
@@ -170,7 +170,14 @@ const { SCENES, sceneSvg, catSvg } = (() => {
   const catSvg = (paw = 'right') => `<svg class="figure" viewBox="-44 -100 88 106" role="img" aria-label="Winkekatze">${pen.with('katze', () => cat(paw))}</svg>`;
   const catHeadSvg = () => `<svg class="figure" viewBox="-40 -38 80 62" role="img" aria-label="Katze">${pen.with('katzenkopf', () => catHead(0, 0))}</svg>`;
 
-  return { SCENES, sceneSvg, catSvg: Object.assign(catSvg, { head: catHeadSvg }) };
+  // Wer außer den sechs Figuren spricht: Name in der Sprechblase, Stimmhöhe, Kopf daneben
+  const STORY_GUESTS = {
+    cat: { name: '猫', pitch: 1.8, head: catHeadSvg },
+  };
+  // Titelbilder der Geschichten (`cover` in data/stories.js)
+  const STORY_COVERS = { cat: catSvg };
+
+  return { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS };
 })();
 
-if (typeof module !== 'undefined' && module.exports) module.exports = { SCENES, sceneSvg, catSvg };
+if (typeof module !== 'undefined' && module.exports) module.exports = { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS };

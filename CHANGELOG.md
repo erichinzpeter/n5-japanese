@@ -9,6 +9,8 @@
 ### Neu
 
 - **Geschichten.** Eigener Bereich in der unteren Leiste. Fall 1 ist ein Krimi mit Biji und Mariko in einem alten Gasthaus, erzählt wie ein Manga mit mehr Text. Unterstrichene Wörter lassen sich antippen, jede Zeile lässt sich übersetzen und vorlesen, und die Grammatik im Satz führt zur passenden Erklärung. Mitten im Fall muss man einen Verdacht äußern, bevor es weitergeht, drei weitere stehen am Ende. Ein Abschnitt erklärt den kulturellen Hintergrund.
+- **Jeden Tag ein Kapitel.** Neue Fälle erscheinen sonntags mit dem Auftakt, von Montag bis Freitag kommt täglich ein Kapitel dazu. Ein Punkt am Tab zeigt, dass eines wartet, und die Geschichte öffnet dann an dieser Stelle. Alle früheren Fälle bleiben in der Liste. Fall 1 ist sofort ganz lesbar.
+- **Geschichten auf der Startseite.** Die aktuelle Geschichte steht dort, wo bisher das Kanji des Tages war, und öffnet beim nächsten ungelesenen Kapitel.
 
 ### Behoben
 

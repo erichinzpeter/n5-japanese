@@ -30,7 +30,7 @@ const ONBOARD_KEY = 'n5_onboarded';
 const SENTENCE_TOPIC_KEY = 'n5_sentence_topic';
 const RATING_HINT_KEY = 'n5_rating_hint_seen';
 const AUDIO_OFF_KEY = 'n5_audio_off';
-const STORIES_KEY = 'n5_stories';           // { [id]: { answers: { [Teil]: Auswahl }, isDone } }
+const STORIES_KEY = 'n5_stories';           // { [id]: { answers: { [Teil]: Auswahl }, isDone, chapters: gesehene Kapitel } }
 const FURIGANA_OFF_KEY = 'n5_furigana_off';
 
 // A new service worker activated while the user was mid-session: reload is
@@ -379,6 +379,7 @@ function showScreen(name) {
   window.scrollTo(0, 0);
   syncHistory(screenDepth(name));
   updateTabbar(name);
+  updateStoryBadge();
   if (name === 'done') document.querySelector('.done-title').focus();
 }
 
@@ -408,37 +409,23 @@ function renderHome() {
     document.getElementById('onboard-figure').innerHTML = headSvg('biji', { face: 'happy' });
   }
 
-  renderKotd();
+  renderHomeStory();
 }
 
-// ===== KANJI DES TAGES =====
-// Deterministic daily pick: same kanji all day, next one at local midnight,
-// full rotation through all 170 kanji (~5.6 months) with no storage.
-function kanjiOfTheDay() {
-  const [y, m, d] = todayStr().split('-').map(Number);
-  const days = Math.floor(new Date(y, m - 1, d).getTime() / 86400000);
-  return KANJI[days % KANJI.length];
-}
-
-function renderKotd() {
-  const el = document.getElementById('kotd-card');
-  if (!el) return;
-  const k = kanjiOfTheDay();
-  const reading = k.speak || k.kun[0] || k.on[0] || '';
-  el.innerHTML = `
-    <div class="kotd-char" aria-hidden="true">${k.char}</div>
-    <div class="kotd-main">
-      <div class="kotd-reading">${escHtml(reading)}</div>
-      <div class="kotd-meaning">${escHtml(k.meaning.slice(0, 2).join(', '))}</div>
-    </div>
-    ${speakBtn(kanjiReading(k), 'btn-speak-list')}
-    <span class="kotd-chevron" aria-hidden="true">›</span>`;
-}
-
-// Opens the list screen on the kanji tab with today's kanji expanded.
-function openKotdDetail() {
-  pendingExpandKey = kanjiOfTheDay().id;
-  showListScreen();
+// Die neueste Geschichte, in der ein Kapitel wartet, sonst die neueste überhaupt
+function renderHomeStory() {
+  const progress = loadStoryProgress();
+  const stories = STORIES.filter(s => openChapters(s) > 0).reverse();
+  const story = stories.find(s => hasNewChapter(s, progress[s.id])) || stories[0];
+  const el = document.getElementById('home-story');
+  el.dataset.story = story.id;
+  el.innerHTML = `<span class="story-card-cover" aria-hidden="true">${STORY_COVERS[story.cover]()}</span>
+    <span class="home-story-main">
+      <span class="story-card-meta">${escHtml(story.number)} · ${storyStatus(story, progress[story.id])}</span>
+      <span class="home-story-title" lang="ja">${escHtml(storyText(story.title))}</span>
+      <span class="home-story-de">${escHtml(story.titleDe)}</span>
+    </span>
+    <span class="home-story-chevron" aria-hidden="true">›</span>`;
 }
 
 // ===== ONBOARDING =====
@@ -2169,16 +2156,34 @@ const STORY_VOICES = {
   maehner: { pitch: 0.8, name: 'メーナー' },
   braun: { pitch: 1.2, name: 'ブラウン' },
   nakayama: { pitch: 0.75, name: '中山' },
-  cat: { pitch: 1.8, name: '猫' },
 };
+const storyVoice = who => STORY_VOICES[who || 'biji'] || STORY_GUESTS[who];
 let openStory = null;
 let storyPlayback = null;   // Kennung des laufenden Vorlesens; null = steht
 
 function loadStoryProgress() {
   try { return JSON.parse(localStorage.getItem(STORIES_KEY)) || {}; } catch { return {}; }
 }
-function saveStoryProgress(id, progress) {
-  localStorage.setItem(STORIES_KEY, JSON.stringify({ ...loadStoryProgress(), [id]: progress }));
+function saveStoryProgress(id, changes) {
+  const all = loadStoryProgress();
+  localStorage.setItem(STORIES_KEY, JSON.stringify({ ...all, [id]: { ...all[id], ...changes } }));
+}
+const hasNewChapter = (story, { isDone, chapters = 0 } = {}) => !isDone && openChapters(story) > chapters;
+
+// Punkt am Tab, solange ein freigeschaltetes Kapitel ungelesen ist
+function updateStoryBadge() {
+  const progress = loadStoryProgress();
+  const hasNews = STORIES.some(s => hasNewChapter(s, progress[s.id]));
+  document.getElementById('stories-badge').hidden = !hasNews;
+}
+
+function storyStatus(story, progress = {}) {
+  const { isDone, chapters = 0 } = progress;
+  const total = chapterStarts(story).length;
+  if (isDone) return 'Gelesen';
+  if (!chapters) return 'Neu';
+  if (hasNewChapter(story, progress)) return `Kapitel ${chapters + 1} von ${total} wartet`;
+  return chapters < total ? 'Morgen geht es weiter' : 'Angefangen';
 }
 const storyAnswers = story => loadStoryProgress()[story.id]?.answers || {};
 
@@ -2186,26 +2191,26 @@ function renderStoriesScreen() {
   showScreen('stories');
   cancelSpeech();
   const progress = loadStoryProgress();
-  document.getElementById('stories-content').innerHTML = STORIES.map(s => {
-    const status = progress[s.id]?.isDone ? 'Gelesen' : Object.keys(progress[s.id]?.answers || {}).length ? 'Angefangen' : 'Neu';
-    return `<button class="story-card" type="button" data-story="${escHtml(s.id)}">
-      <span class="story-card-cover" aria-hidden="true">${s.cover === 'cat' ? catSvg() : ''}</span>
+  document.getElementById('stories-content').innerHTML = STORIES.filter(s => openChapters(s) > 0).reverse().map(s => `<button class="story-card" type="button" data-story="${escHtml(s.id)}">
+      <span class="story-card-cover" aria-hidden="true">${STORY_COVERS[s.cover]()}</span>
       <span class="story-card-main">
-        <span class="story-card-meta">${escHtml(s.number)} · ${status}</span>
+        <span class="story-card-meta">${escHtml(s.number)} · ${storyStatus(s, progress[s.id])}</span>
         <span class="story-card-title" lang="ja">${storyHtml(s.title)}</span>
         <span class="story-card-de">${escHtml(s.titleDe)}</span>
         <span class="story-card-teaser">${escHtml(s.teaser)}</span>
       </span>
-    </button>`;
-  }).join('');
+    </button>`).join('');
 }
 
 function showStory(id) {
   openStory = STORIES.find(s => s.id === id);
   if (!openStory) return;
   document.getElementById('story-number').textContent = openStory.number;
+  const { chapters = 0, isDone } = loadStoryProgress()[id] || {};
   renderStoryContent();
   showScreen('story');
+  // Wer weiterliest, landet beim ersten neuen Kapitel
+  if (chapters && !isDone) document.querySelectorAll('#story-content .story-chapter')[chapters]?.scrollIntoView();
 }
 
 const SPEAKER_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>';
@@ -2216,8 +2221,8 @@ const conceptChip = id => {
 };
 
 function storyLineHtml(line) {
-  const voice = STORY_VOICES[line.who || 'biji'];
-  const avatar = !line.who ? '' : `<span class="story-avatar" aria-hidden="true">${line.who === 'cat' ? catSvg.head() : headSvg(line.who, { face: 'happy' })}</span>`;
+  const voice = storyVoice(line.who);
+  const avatar = !line.who ? '' : `<span class="story-avatar" aria-hidden="true">${STORY_GUESTS[line.who]?.head() ?? headSvg(line.who, { face: 'happy' })}</span>`;
   return `<div class="story-line ${line.who ? `story-line--talk story-line--${line.who}` : 'story-line--tell'}${line.loud ? ' story-line--loud' : ''}">
     ${avatar}
     <div class="story-bubble">
@@ -2272,15 +2277,31 @@ function storyEndHtml(story, answers) {
   </div>`;
 }
 
+// Was unter den sichtbaren Teilen steht: nichts bei offener Frage, sonst das Ende oder der Hinweis auf morgen
+function storyFooterHtml(story, answers) {
+  const count = visibleParts(story, answers);
+  if (story.parts.slice(0, count).some((p, i) => p.quiz && answers[i] === undefined)) return '';
+  if (count === story.parts.length) return storyEndHtml(story, answers);
+  return `<div class="story-next">
+    <div class="story-end-mark" lang="ja">つづく</div>
+    <p>Kapitel ${openChapters(story) + 1} von ${chapterStarts(story).length} erscheint morgen.</p>
+  </div>`;
+}
+
+function markChaptersSeen(story, answers) {
+  const count = visibleParts(story, answers);
+  saveStoryProgress(story.id, { chapters: chapterStarts(story).filter(i => i < count).length });
+}
+
 function renderStoryContent() {
   const answers = storyAnswers(openStory);
   const count = visibleParts(openStory, answers);
-  const isDone = count === openStory.parts.length && Object.keys(answers).length > 0 && !openStory.parts.some((p, i) => p.quiz && answers[i] === undefined);
   const el = document.getElementById('story-content');
   el.classList.toggle('no-furigana', localStorage.getItem(FURIGANA_OFF_KEY) === '1');
   el.innerHTML = `<div class="story-title"><h1 lang="ja">${storyHtml(openStory.title)}</h1><p>${escHtml(openStory.titleDe)}</p></div>
     ${openStory.parts.slice(0, count).map((p, i) => storyPartHtml(p, i, answers)).join('')}
-    ${isDone ? storyEndHtml(openStory, answers) : ''}`;
+    ${storyFooterHtml(openStory, answers)}`;
+  markChaptersSeen(openStory, answers);
   const furigana = document.getElementById('story-furigana-btn');
   furigana.setAttribute('aria-pressed', String(!el.classList.contains('no-furigana')));
 }
@@ -2289,11 +2310,13 @@ function renderStoryContent() {
 function answerStoryQuiz(index, option) {
   const answers = { ...storyAnswers(openStory), [index]: option };
   if (Object.hasOwn(storyAnswers(openStory), index)) return;
-  const isDone = openStory.parts.every((p, i) => !p.quiz || answers[i] !== undefined);
+  // Wer noch einmal von vorn liest, hat den Fall trotzdem schon gelesen
+  const isDone = loadStoryProgress()[openStory.id]?.isDone || openStory.parts.every((p, i) => !p.quiz || answers[i] !== undefined);
   saveStoryProgress(openStory.id, { answers, isDone });
   const count = visibleParts(openStory, answers);
   const html = openStory.parts.slice(index + 1, count).map((p, i) => storyPartHtml(p, index + 1 + i, answers)).join('');
-  document.getElementById(`story-quiz-${index}`).outerHTML = storyQuizHtml(openStory.parts[index].quiz, index, option) + html + (isDone ? storyEndHtml(openStory, answers) : '');
+  document.getElementById(`story-quiz-${index}`).outerHTML = storyQuizHtml(openStory.parts[index].quiz, index, option) + html + storyFooterHtml(openStory, answers);
+  markChaptersSeen(openStory, answers);
 }
 
 function showStoryGloss(button) {
@@ -2336,8 +2359,17 @@ function startStoryPlayback() {
 }
 
 function initStoryEvents() {
+  // Die App bleibt oft über Nacht offen: neues Kapitel beim Zurückkehren zeigen
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (document.querySelector('#screen-story.active .story-next')) renderStoryContent();
+    if (document.querySelector('#screen-stories.active')) renderStoriesScreen();
+    renderHomeStory();
+    updateStoryBadge();
+  });
   document.getElementById('stories-back-btn').addEventListener('click', renderHome);
   document.getElementById('story-back-btn').addEventListener('click', renderStoriesScreen);
+  document.getElementById('home-story').addEventListener('click', e => showStory(e.currentTarget.dataset.story));
   document.getElementById('stories-content').addEventListener('click', e => {
     const card = e.target.closest('[data-story]');
     if (card) showStory(card.dataset.story);
@@ -2399,17 +2431,6 @@ function initEvents() {
   document.querySelectorAll('.deck-card').forEach(card => {
     card.addEventListener('click', () => openStartModal(card.dataset.deck));
   });
-
-  // Kanji des Tages → list detail. The delegated data-speak listener above runs
-  // in capture phase and stops propagation, so the 🔊 inside never triggers this.
-  const kotdEl = document.getElementById('kotd-card');
-  if (kotdEl) {
-    kotdEl.addEventListener('click', openKotdDetail);
-    kotdEl.addEventListener('keydown', e => {
-      if (e.target !== kotdEl) return; // Enter on the inner 🔊 must only speak
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKotdDetail(); }
-    });
-  }
 
   // Audio toggle in the session topbar: mutes only the auto-speak on flip.
   const audioBtn = document.getElementById('audio-toggle');

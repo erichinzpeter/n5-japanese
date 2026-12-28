@@ -36,10 +36,26 @@ function storyWords(story) {
   return [...seen.values()];
 }
 
-// Bis zur ersten offenen Frage ist die Geschichte zu sehen; danach geht es erst mit der Antwort weiter
-function visibleParts(story, answers = {}) {
-  const open = story.parts.findIndex((p, i) => p.quiz && answers[i] === undefined);
-  return open < 0 ? story.parts.length : open + 1;
+const chapterStarts = story => story.parts.flatMap((p, i) => (p.heading ? [i] : []));
+
+// So viele Kapitel sind freigeschaltet: eins am Tag `start` (JJJJ-MM-TT), danach jeden Tag eins mehr.
+// Ohne `start` alle. Es zählt der Kalendertag auf dem Gerät.
+function openChapters(story, today = new Date()) {
+  const total = chapterStarts(story).length;
+  if (!story.start) return total;
+  const [year, month, day] = story.start.split('-').map(Number);
+  const days = (Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()) - Date.UTC(year, month - 1, day)) / 86_400_000;
+  return Math.max(0, Math.min(total, days + 1));
+}
+
+// Bis zur ersten offenen Frage ist die Geschichte zu sehen; danach geht es erst mit der Antwort weiter.
+// Noch nicht freigeschaltete Kapitel fehlen ganz.
+function visibleParts(story, answers = {}, today = new Date()) {
+  const starts = chapterStarts(story);
+  const open = openChapters(story, today);
+  const end = open < starts.length ? starts[open] : story.parts.length;
+  const question = story.parts.findIndex((p, i) => p.quiz && answers[i] === undefined);
+  return question < 0 ? end : Math.min(end, question + 1);
 }
 
 function storyScore(story, answers = {}) {
@@ -48,5 +64,5 @@ function storyScore(story, answers = {}) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { storyText, storyKana, storyHtml, storyWords, visibleParts, storyScore };
+  module.exports = { storyText, storyKana, storyHtml, storyWords, chapterStarts, openChapters, visibleParts, storyScore };
 }

@@ -30,8 +30,10 @@ git push origin main     # deployed automatisch via GitHub Pages, sofern die CI 
 - `data/verbsentences.js` — `const VERB_SENTENCES` (72 Einträge)
 - `figures.js`   — die sechs Figuren der Geschichten als gezeichnete SVG-Strichmännchen: Figur, Pose, Gesicht, Ansicht, Gegenstand (pure module, `node --test`; in der App am Rundenende und in der Einführung)
 - `scenes.js`    — Schauplätze der Geschichten als gezeichnete Manga-Bilder, mit dem Stift aus `figures.js` (pure module, `node --test`)
-- `story.js`     — Auszeichnung der Geschichtentexte: Lesungen, antippbare Wörter, sichtbare Teile, Auswertung (pure module, `node --test`)
+- `story.js`     — Auszeichnung der Geschichtentexte: Lesungen, antippbare Wörter, tägliches Freischalten der Kapitel, Auswertung (pure module, `node --test`)
 - `data/stories.js` — `const STORIES` (1 Geschichte; Format steht im Dateikopf)
+- `tools/neuer-fall.md` — Anleitung und Chronik für neue Geschichten (jeden Sonntag schreibt eine geplante Aufgabe einen Fall)
+- `tools/story-shots.mjs` — Kontrollbilder und Lesetext einer Geschichte; `tools/browser.mjs` ist der gemeinsame Unterbau mit `smoke.mjs`
 - `tools/subset-font.py` — Schrift um fehlende Zeichen ergänzen; nach neuen Texten mit `--check` prüfen
 - `furigana.js`  — Lesung eines Kanji im Beispielsatz per Ausrichtung von Satz und Kana-Zeile (pure module, `node --test`)
 - `data/kanji.js`    — const KANJI (170 Einträge)

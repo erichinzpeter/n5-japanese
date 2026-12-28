@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { storyText, storyKana, storyHtml, storyWords, visibleParts, storyScore } = require('./story.js');
+const { storyText, storyKana, storyHtml, storyWords, chapterStarts, openChapters, visibleParts, storyScore } = require('./story.js');
 const { STORIES } = require('./data/stories.js');
-const { SCENES, sceneSvg, catSvg } = require('./scenes.js');
+const { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = require('./scenes.js');
 const { FIGURES } = require('./figures.js');
 const CONCEPTS = new Function(`${readFileSync(new URL('./data/concepts.js', import.meta.url), 'utf8')};return CONCEPTS`)();
 
@@ -29,6 +29,28 @@ test('hinter einer offenen Frage bleibt der Rest verborgen', () => {
   assert.deepEqual(storyScore(story, { 1: 0, 3: 1 }), { right: 1, total: 2 });
 });
 
+test('täglich ein Kapitel, gezählt nach Kalendertagen', () => {
+  const quiz = { options: [{ jp: 'a', isRight: true }] };
+  const story = { start: '2027-03-27', parts: [{ heading: '1' }, {}, { heading: '2' }, { quiz }, { heading: '3' }, {}] };
+  const at = (day, hour = 0) => new Date(2027, 2, day, hour);
+  // Der 28. März hat in Mitteleuropa nur 23 Stunden
+  assert.deepEqual([at(26, 23), at(27), at(27, 23), at(28), at(29), at(30)].map(d => openChapters(story, d)), [0, 1, 1, 2, 3, 3]);
+  assert.equal(openChapters({ parts: story.parts }, at(1)), 3);
+  assert.equal(visibleParts(story, {}, at(26)), 0);
+  assert.equal(visibleParts(story, {}, at(27)), 2);
+  assert.equal(visibleParts(story, {}, at(30)), 4, 'die offene Frage hält auch später auf');
+  assert.equal(visibleParts(story, { 3: 0 }, at(28)), 4);
+  assert.equal(visibleParts(story, { 3: 0 }, at(29)), 6);
+});
+
+test('Geschichten sind eindeutig und in der Reihenfolge ihres Erscheinens', () => {
+  const ids = STORIES.map(s => s.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(STORIES.map(s => s.number), STORIES.map((_, i) => `Fall ${i + 1}`));
+  const starts = STORIES.slice(1).map(s => s.start);
+  assert.deepEqual(starts, [...starts].sort());
+});
+
 // Alle Texte einer Geschichte mit einer Ortsangabe für die Fehlermeldung
 const textsOf = story => [['Titel', story.title], ...story.notes.map(n => ['Hinweis', n.jp]), ...story.parts.flatMap((p, i) => [
   p.heading && [`Teil ${i}`, p.heading],
@@ -49,7 +71,7 @@ for (const story of STORIES) {
     const known = new Set(CONCEPTS.map(c => c.id));
     const linked = [];
     for (const line of story.parts.flatMap(p => p.lines || [])) {
-      assert.ok(!line.who || line.who === 'cat' || FIGURES[line.who], line.who);
+      assert.ok(!line.who || STORY_GUESTS[line.who] || FIGURES[line.who], line.who);
       assert.ok(line.de, line.jp);
       if (line.concept) { assert.ok(known.has(line.concept), line.concept); linked.push(line.concept); }
     }
@@ -61,6 +83,16 @@ for (const story of STORIES) {
       assert.ok(!quiz.concept || known.has(quiz.concept), quiz.concept);
     }
     assert.ok(storyWords(story).length > 20);
+    assert.ok(STORY_COVERS[story.cover], `Titelbild ${story.cover}`);
+  });
+
+  test(`${story.id}: Kapitel sind vollständig und erscheinen an sechs Tagen`, () => {
+    const starts = chapterStarts(story);
+    assert.equal(starts[0], 0);
+    starts.forEach((from, i) => assert.ok(story.parts.slice(from, starts[i + 1]).some(p => p.scene), `Kapitel ${i + 1} ohne Bild`));
+    if (story === STORIES[0]) return;   // Fall 1 erschien am Stück
+    assert.match(story.start, /^\d{4}-\d\d-\d\d$/);
+    assert.equal(starts.length, 6, 'Auftakt am Sonntag, dann Montag bis Freitag');
   });
 
   test(`${story.id}: jedes Bild lässt sich zeichnen`, () => {

@@ -3,6 +3,10 @@
 // Text:  [漢字|かんじ] = Lesung über dem Kanji, {Wort|Bedeutung} = antippbares Wort (darf Lesungen enthalten, nicht in Antworten)
 // Zeile: who (ohne who = Erzähler Biji), jp, de, concept = Thema aus data/concepts.js,
 //        say = Text fürs Vorlesen, wenn die Stimme ein Kanji sonst falsch läse, loud = Schrei, sound = Geräusch im Bild
+// start: 'JJJJ-MM-TT' = an diesem Tag erscheint Kapitel 1, danach täglich eins; ohne start ist alles offen
+// Erschienene Geschichten nicht mehr umbauen: Der Lesestand hängt an der Nummer des Teils.
+// Neue Geschichte schreiben: tools/neuer-fall.md
+//
 // Teil:  { heading } | { scene, cast, lines } | { quiz }; hinter einem quiz geht es erst nach der Antwort weiter
 const STORIES = [
   {

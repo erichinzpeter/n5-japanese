@@ -369,15 +369,19 @@ body {
   animation: fadeUp 0.5s 0.2s ease both;
 }
 
-/* ===== Kanji des Tages ===== */
-.kotd-card {
+/* ===== Geschichte auf der Startseite ===== */
+.home-story {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+  width: 100%;
+  text-align: left;
+  color: var(--text);
+  font-family: var(--font-ui);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 14px 18px;
+  padding: 12px 18px 12px 12px;
   margin-bottom: 22px;
   cursor: pointer;
   box-shadow:
@@ -387,50 +391,17 @@ body {
   transition: transform var(--transition), background var(--transition), border-color var(--transition);
   animation: fadeUp 0.5s 0.15s ease both;
 }
-
-.kotd-card:hover {
+.home-story:hover {
   transform: translateY(-2px);
   background: var(--surface-2);
   border-color: var(--border-light);
 }
-
-.kotd-char {
-  flex: none;
-  font-family: var(--font-display);
-  font-size: 44px;
-  line-height: 1;
-  color: var(--accent);
-}
-
-.kotd-main {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.kotd-reading {
-  font-family: var(--font-display);
-  font-size: 15px;
-  color: var(--text);
-}
-
-.kotd-meaning {
-  font-family: var(--font-ui);
-  font-size: 14px;
-  color: var(--text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.kotd-chevron {
-  flex: none;
-  font-size: 20px;
-  color: var(--text-dim);
-  line-height: 1;
-}
+.home-story .story-card-cover { width: 56px; height: 64px; padding: 5px; }
+.home-story-main { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.home-story-main > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-story-title { font-family: var(--font-display); font-size: 18px; font-weight: 700; line-height: 1.35; }
+.home-story-de { font-size: 14px; color: var(--text-muted); }
+.home-story-chevron { flex: none; font-size: 20px; line-height: 1; color: var(--text-dim); }
 
 /* Deck Grid */
 .deck-grid {
@@ -2077,9 +2048,7 @@ body {
   .home-header { margin-bottom: 10px; }
   .fuji-banner { margin-bottom: 8px; max-height: 150px; }
   .deck-label { margin-bottom: 8px; }
-  .kotd-card { padding: 9px 15px; margin-bottom: 18px; gap: 14px; }
-  .kotd-char { font-size: 32px; }
-  .kotd-main { gap: 2px; }
+  .home-story { padding: 8px 15px 8px 8px; margin-bottom: 18px; }
   .deck-card { padding: 13px 4px; }
   .home-footer { margin-top: auto; }
   .keyboard-hint { display: none; }
@@ -2410,6 +2379,17 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.tab[data-nav="stories"] { position: relative; }
+.tab-badge {
+  position: absolute;
+  top: 7px;
+  left: calc(50% + 11px);
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.tab-badge[hidden] { display: none; }
 .tab:hover { color: var(--text-muted); }
 .tab.active { color: var(--accent); }
 
@@ -2663,7 +2643,8 @@ body {
   .fuji-banner { max-height: 84px; }
   /* Kraniche passend zum flachen Banner verkleinern; die Breite gleicht den Maßstab aus. */
   .fuji-birds { width: calc(100% / 0.6); transform: scale(0.6); transform-origin: 0 0; }
-  .kotd-card { margin-bottom: 12px; }
+  .home-story { margin-bottom: 12px; }
+  .home-story .story-card-cover { height: 56px; }
 
   .done-wrap { padding: 24px 32px; }
   .done-figure { margin-bottom: 14px; }
@@ -2806,6 +2787,7 @@ body {
 .story-title h1 { font-family: var(--font-display); font-size: 32px; font-weight: 800; line-height: 1.7; }
 .story-title p { color: var(--text-muted); font-size: 15px; }
 .story-chapter {
+  scroll-margin-top: 112px;
   margin: 36px 0 12px;
   font-family: var(--font-display);
   font-size: 22px;
@@ -2934,6 +2916,8 @@ body {
 .story-result .story-concept, .story-result .story-line-tools { margin-left: 0; color: var(--accent); }
 
 .story-end { padding: 12px 4px 0; text-align: center; }
+.story-next { padding: 28px 4px 12px; text-align: center; color: var(--text-muted); }
+.story-next .story-end-mark { color: var(--text); }
 .story-end-mark { font-family: var(--font-display); font-size: 34px; font-weight: 800; }
 .story-end-score { color: var(--text-muted); margin-bottom: 28px; }
 .story-end h3 { text-align: left; font-size: 19px; margin-bottom: 10px; }
