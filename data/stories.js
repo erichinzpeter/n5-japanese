@@ -1,6 +1,6 @@
 // Geschichten zum Lesen, als Bildfolge mit den Figuren aus figures.js und den Bildern aus scenes.js.
 //
-// Text:  [漢字|かんじ] = Lesung über dem Kanji, {Wort|Bedeutung} = antippbares Wort (darf Lesungen enthalten)
+// Text:  [漢字|かんじ] = Lesung über dem Kanji, {Wort|Bedeutung} = antippbares Wort (darf Lesungen enthalten, nicht in Antworten)
 // Zeile: who (ohne who = Erzähler Biji), jp, de, concept = Thema aus data/concepts.js,
 //        say = Text fürs Vorlesen, wenn die Stimme ein Kanji sonst falsch läse, loud = Schrei, sound = Geräusch im Bild
 // Teil:  { heading } | { scene, cast, lines } | { quiz }; hinter einem quiz geht es erst nach der Antwort weiter
@@ -265,7 +265,7 @@ const STORIES = [
           question: '[次|つぎ]の[朝|あさ]、[旅館|りょかん]の[電話|でんわ]が[鳴|な]りました。どうしてですか。',
           questionDe: 'Am nächsten Morgen klingelte das Telefon. Warum wohl?',
           options: [
-            { jp: '[猫|ねこ]が[牛乳|ぎゅうにゅう]のお[金|かね]を{はらいました|bezahlen (はらう)}から。' },
+            { jp: '[猫|ねこ]が[牛乳|ぎゅうにゅう]を[飲|の]みましたから。' },
             { jp: 'ビジーさんの[会議|かいぎ]がありましたから。' },
             { jp: '[猫|ねこ]が[左|ひだり]の[手|て]を[上|あ]げていましたから。', isRight: true },
           ],

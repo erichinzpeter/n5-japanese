@@ -2852,7 +2852,7 @@ body {
 .story-line--mariko, .story-line--cat { flex-direction: row-reverse; }
 .story-line--mariko .story-bubble::before, .story-line--cat .story-bubble::before { left: auto; right: -8px; transform: rotate(-135deg); }
 .story-line--loud .story-bubble { border-width: 5px; border-radius: 6px; }
-.story-line--loud .story-jp { font-weight: 800; font-size: 27px; }
+.story-line--loud .story-jp { font-weight: 800; font-size: 24px; }
 .story-line--loud .story-bubble::before { display: none; }
 .story-line.is-spoken .story-bubble { background: #ffe9a8; --paper: #ffe9a8; }
 

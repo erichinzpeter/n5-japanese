@@ -56,6 +56,8 @@ for (const story of STORIES) {
     assert.equal(new Set(linked).size, linked.length, 'Grammatikthema doppelt verlinkt');
     for (const { quiz } of story.parts.filter(p => p.quiz)) {
       assert.equal(quiz.options.filter(o => o.isRight).length, 1, quiz.question);
+      // Antworten sind Knöpfe, ein antippbares Wort darin zerrisse sie
+      for (const o of quiz.options) assert.doesNotMatch(o.jp, /\{/, o.jp);
       assert.ok(!quiz.concept || known.has(quiz.concept), quiz.concept);
     }
     assert.ok(storyWords(story).length > 20);
