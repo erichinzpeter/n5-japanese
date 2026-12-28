@@ -1,11 +1,13 @@
 // Schauplätze der Geschichten, gezeichnet mit dem Filzstift aus figures.js, dazu Rasterflächen wie im Manga.
 // sceneSvg({ scene: 'alcove', cast: [{ id: 'biji', pose: 'point', x: 66, size: 0.74 }] })
-// Bildfläche 360 × 230. cast: Optionen von figureMarkup plus x, y (Füße), size, behind (vor der Figur liegt noch etwas).
+// Bildfläche 360 × 230. cast: Optionen von figureMarkup plus x, y (Füße), size, turn (Drehung in Grad).
 
-const { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = (() => {
+const { WIDTH: SCENE_WIDTH, HEIGHT: SCENE_HEIGHT, SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = (() => {
   const isNode = typeof module !== 'undefined' && module.exports;
   const pen = isNode ? require('./figures.js').FELT_PEN : FELT_PEN;
   const drawFigure = isNode ? require('./figures.js').figureMarkup : figureMarkup;
+  const drawHead = isNode ? require('./figures.js').headMarkup : headMarkup;
+  const drawHeadSvg = isNode ? require('./figures.js').headSvg : headSvg;
   const { stroke, fill, shape, black, sharp, oval, lines, place, INK, PAPER } = pen;
 
   const WIDTH = 360;
@@ -57,13 +59,15 @@ const { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = (() => {
       + lines([[[0, 7], [-4, 11], [-8, 9]], [[0, 7], [4, 11], [8, 9]]], 2.4) + lines([[[-21, 5], [-34, 3]], [[-21, 9], [-33, 12]], [[21, 5], [34, 3]], [[21, 9], [33, 12]]], 2) + extra);
   }
   const bottle = (x, y, isEmpty) => place(x, y, shape([[-6, 0, 1], [-7, -16], [-4, -23], [-4, -29, 1], [4, -29, 1], [4, -23], [7, -16], [6, 0, 1]], 2.6)
-    + (isEmpty ? '' : lines([[[-6, -15], [6, -15]]], 2)) + shape(sharp([[-5, -33], [5, -33], [5, -29], [-5, -29]]), 2) + text(0, -4.5, '牛', 7.5));
+    + (isEmpty ? shape(oval(0, -29, 4.4, 1.8), 2) + stroke([[-5, -2], [0, -3.5], [5, -2]], 2) : lines([[[-6, -15], [6, -15]]], 2) + shape(sharp([[-5, -33], [5, -33], [5, -29], [-5, -29]]), 2)) + text(0, -7, '牛', 7.5));
   // Pantoffel von oben, Spitze nach rechts
   const slipper = (x, y, angle = 0, size = 1) => place(x, y, shape([[-20, 0], [-16, -8], [-2, -7], [12, -10], [22, 0], [12, 10], [-2, 7], [-16, 8]], 2.8) + black([[0, -8], [12, -9.5], [21, 0], [12, 9.5], [0, 8], [-4, 0]])
     + night(text(9, 2.8, 'WC', 8)), angle, size, size);
   const pair = (x, y, isPump) => [0, 15].map(dx => place(x + dx, y, isPump
     ? shape([[-5, 0], [-6, -11], [0, -19], [6, -11], [5, 0]], 2.6) + stroke([[-4, -5], [4, -5]], 2)
     : black([[-6, 0], [-6, -10], [-3, -20], [3, -20], [6, -10], [6, 0]]) + `<ellipse cx="0" cy="-5" rx="3" ry="3.4" fill="${PAPER}"/>`)).join('');
+  const clock = (x, y, r, hour, minute) => shape(oval(x, y, r), 3) + lines([[hour * 30 + minute / 2, 0.5], [minute * 6, 0.75]].map(([deg, len]) => [[x, y], [x + Math.sin(deg * Math.PI / 180) * r * len, y - Math.cos(deg * Math.PI / 180) * r * len]]), 2.6);
+  const sign = (x, y, w, h, value, size) => frame(x - w / 2, y - h / 2, w, h, 2.6) + text(x, y + size * 0.36, value, size);
   const pine = (x, y, size) => place(x, y, shape([[0, -62, 1], [11, -42], [5, -43, 1], [17, -22], [8, -24, 1], [22, -2, 1], [-22, -2, 1], [-8, -24, 1], [-17, -22], [-5, -43, 1], [-11, -42]], 2.8) + stroke([[0, 0], [0, 9]], 4), 0, size, size);
 
   // Nische mit Sockel und Rollbild, darauf steht die Katze (oder nicht)
@@ -83,41 +87,67 @@ const { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = (() => {
 
   const SCENES = {
     inn: {
-      back: () => tone(box(0, 0, WIDTH, 150), true) + shape([[-6, 160, 1], [40, 82], [78, 112], [128, 52], [186, 118], [232, 74], [300, 126], [368, 92], [368, 160, 1]], 3)
+      back: () => tone(box(0, 0, WIDTH, 150), true) + shape([[-6, 172, 1], [30, 150], [78, 112], [128, 52], [186, 118], [232, 74], [300, 126], [368, 92], [368, 160, 1]], 3)
         + lines([[[112, 74], [126, 84], [136, 72], [146, 80]], [[222, 88], [232, 94], [242, 86]]], 2.2)
         + flat([[0, 162], [WIDTH, 162], [WIDTH, HEIGHT], [0, HEIGHT]], PAPER) + stroke([[0, 176], [90, 171], [190, 178], [WIDTH, 170]], 2.8)
         + frame(212, 122, 112, 60) + frame(236, 78, 66, 26) + shape([[196, 126, 1], [214, 116], [240, 98, 1], [298, 98, 1], [324, 116], [344, 126, 1], [270, 121]]) + shape([[222, 82, 1], [240, 74], [252, 60, 1], [286, 60, 1], [298, 74], [316, 82, 1], [269, 78]])
         + screenDoor(222, 134, 30, 34, 3, 3) + frame(262, 130, 20, 52, 2.8) + screenDoor(290, 134, 26, 34, 2, 3) + shape(oval(256, 116, 6, 9), 2.4) + text(256, 120, '宿', 8)
-        + pine(340, 186, 0.95) + pine(186, 184, 0.7) + flakes(70),
+        + pine(340, 186, 0.95) + stroke([[182, 184], [182, 134]], 3) + shape(oval(182, 126, 13), 2.8) + text(182, 129.5, 'バス', 8.5) + flakes(110),
     },
     entrance: {
       back: () => tone(box(0, 0, WIDTH, 24), false) + stroke([[0, 25], [180, 26], [WIDTH, 24]], 3) + screenDoor(116, 40, 62, 118, 3, 5) + screenDoor(178, 42, 62, 116, 3, 5) + stroke([[0, 160], [180, 161], [WIDTH, 159]], 3),
       front: () => tone([[0, 190], [WIDTH, 190], [WIDTH, HEIGHT], [0, HEIGHT]], false) + stroke([[0, 189], [180, 190], [WIDTH, 188]], 3.4) + pair(92, 220) + pair(142, 220, true) + pair(192, 220) + pair(242, 220),
     },
     alcove: { back: () => alcove(place(180, 163, cat('right'))) },
-    alcoveEmpty: { back: () => alcove(`<path d="M154 162C146 120 154 108 160 84L172 94H190L202 84C206 108 214 120 206 162" fill="none" stroke="${INK}" stroke-width="2.4" stroke-dasharray="6 6"/>` + text(180, 148, '？', 40), true) },
+    // Auf Bijis Wange (bei 326) der Abdruck vom Sitzkissen
+    alcoveEmpty: { front: () => lines([[[333, 83], [345, 79]], [[334, 89], [347, 86]], [[333, 95], [345, 93]]], 2), back: () => alcove(`<path d="M154 162C146 120 154 108 160 84L172 94H190L202 84C206 108 214 120 206 162" fill="none" stroke="${INK}" stroke-width="2.4" stroke-dasharray="6 6"/>` + text(180, 148, '？', 40), true) },
     alcoveMorning: { back: () => shape(oval(36, 34, 17), 3) + lines(Array.from({ length: 8 }, (_, i) => [24, 33].map(r => [36 + r * Math.cos(i * Math.PI / 4), 34 + r * Math.sin(i * Math.PI / 4)])), 2.6) + alcove(place(180, 163, cat('left')) + shape(oval(216, 158, 8, 7), 2.6) + text(216, 161, '100', 7)) },
-    futon: {
-      back: () => flat(box(0, 0, WIDTH, HEIGHT), INK) + night(frame(232, 24, 96, 78, 3) + lines([[[280, 24], [280, 102]], [[232, 62], [328, 63]]], 2.6) + `<circle cx="306" cy="44" r="10" fill="#fff"/>`)
-        + flat([[118, 20], [182, 20], [262, HEIGHT], [38, HEIGHT]], PAPER) + stroke([[150, -6], [150, 12]], 2.6) + shape([[132, 22, 1], [138, 10], [162, 10], [168, 22, 1]], 3),
-      front: () => shape([[34, 236, 1], [30, 200], [52, 182], [98, 188], [148, 180], [202, 188], [248, 181], [270, 202], [268, 236, 1]]) + lines([[[66, 188], [62, 230]], [[112, 190], [110, 230]], [[196, 190], [200, 230]], [[238, 187], [244, 230]]], 2.6)
-        + night(text(312, 170, '2:00', 26)),
+    // Büro der beiden: Tür mit Aufschrift, Fenster, Bijis Schreibtisch
+    office: {
+      back: () => tone(box(0, 0, WIDTH, 26), false) + stroke([[0, 27], [180, 26], [WIDTH, 28]], 2.8) + frame(164, 46, 74, 66, 3) + lines([[[201, 46], [201, 112]], [[164, 79], [238, 80]]], 2.4)
+        + frame(4, 44, 58, 142, 3) + frame(10, 54, 46, 56, 2.2) + text(33, 78, '探偵', 16) + text(33, 97, 'ビジー', 11) + shape(oval(53, 124, 3), 2) + floor(186)
+        + frame(316, 60, 44, 126, 3) + lines([[[316, 92], [360, 92]], [[316, 124], [360, 125]], [[316, 156], [360, 155]]], 2.4)
+        + lines([[[322, 90], [322, 68]], [[329, 90], [329, 66]], [[336, 90], [336, 70]], [[345, 90], [351, 69]], [[323, 122], [323, 102]], [[331, 122], [331, 99]], [[340, 122], [340, 103]], [[322, 154], [327, 133]], [[334, 154], [334, 132]], [[342, 154], [342, 134]]], 3.2),
+      front: () => shape([[246, 214, 1], [242, 170], [254, 164], [262, 172], [262, 184], [302, 184], [302, 172], [310, 164], [322, 170], [318, 214, 1]], 3) + stroke([[262, 184], [262, 206]], 2.4) + stroke([[302, 184], [302, 206]], 2.4) + frame(24, 168, 60, 50, 3) + frame(16, 160, 76, 9, 2.8) + shape(sharp([[28, 160], [31, 130], [60, 131], [62, 160]]), 2.4) + lines([[[30, 152], [61, 153]], [[30, 145], [61, 145]], [[31, 138], [60, 138]]], 2),
+    },
+    // Geenen am Schreibtisch, hinter ihm die Akte der Katze
+    police: {
+      back: () => tone(box(0, 0, WIDTH, 176), false) + frame(212, 22, 126, 104, 3.4) + frame(224, 34, 52, 62, 2.4) + place(250, 91, cat('right'), 0, 0.56, 0.56) + shape(oval(250, 34, 3), 2)
+        + text(306, 58, '招き猫', 13) + text(306, 80, '百歳！', 15) + text(306, 100, '？', 14) + shape(sharp([[30, 22], [92, 22], [92, 62], [30, 62]]), 2.8) + text(61, 48, '警察', 20),
+      front: () => shape(sharp([[-8, 168], [368, 166], [368, 238], [-8, 238]]), 3.4) + sign(300, 192, 74, 28, '署長', 17)
+        // Dienstmütze und Telefon
+        + place(58, 166, black([[-26, -8, 1], [-32, -21], [-14, -30], [14, -30], [32, -21], [26, -8, 1]]) + shape([[-24, -9, 1], [24, -9, 1], [32, 0, 1], [0, 3], [-32, 0, 1]], 2.6) + `<circle cx="0" cy="-19" r="4.5" fill="${PAPER}"/>`)
+        + place(226, 168, shape([[-24, 0, 1], [-18, -20], [18, -20], [24, 0, 1]], 2.8) + shape(oval(0, -9, 7, 6), 2.2) + lines([[[-16, -20], [-19, -27]], [[16, -20], [19, -27]]], 2.6)),
+    },
+    // Nachtwache: Lichtkegel auf Biji, die Katze im Halbdunkel
+    guard: {
+      back: () => flat(box(0, 0, WIDTH, HEIGHT), INK) + flat([[58, 24], [112, 24], [186, HEIGHT], [-20, HEIGHT]], PAPER) + night(shape([[62, 26, 1], [70, 10], [100, 10], [108, 26, 1]], 3) + stroke([[85, -6], [85, 10]], 2.6) + text(196, 38, '10:00', 22))
+        + flat(box(204, 52, 146, 178), PAPER) + tone(box(206, 54, 142, 140), true) + lines([[[204, 230], [205, 50]], [[350, 230], [349, 50]], [[196, 53], [358, 52]]], 4) + shape(sharp([[222, 178], [332, 178], [332, 200], [222, 200]]), 3) + place(277, 177, cat('right'), 0, 0.98, 0.98),
+      front: () => shape([[8, 214, 1], [14, 205], [52, 204], [58, 214, 1], [52, 222], [14, 222]], 3) + place(122, 224, shape([[-7, -13, 1], [7, -13, 1], [6, -1], [3, 1], [-3, 1], [-6, -1]], 2.4) + steam(-2, -15)) + place(164, 214, shape([[-24, 0, 1], [-28, -8], [28, -8], [24, 0, 1]], 2.6) + [[-14, -13], [0, -13], [14, -13], [-7, -23]].map(([x, y]) => shape(oval(x, y, 8.5, 6.5), 2.4)).join('') + shape(oval(7, -23, 8.5, 6.5), 2.4)),
+    },
+    // Nah: Biji schläft auf dem Sitzkissen, dahinter der leere Sockel
+    doze: {
+      back: () => flat(box(0, 0, WIDTH, HEIGHT), INK) + night(frame(240, 58, 92, 72, 3) + lines([[[286, 58], [286, 130]], [[240, 94], [332, 95]]], 2.6) + `<circle cx="310" cy="76" r="9" fill="#fff"/>` + text(286, 40, '2:00', 24)) + flat([[0, 0], [186, 0], [226, HEIGHT], [0, HEIGHT]], PAPER)
+        + shape([[24, 196, 1], [16, 178], [40, 168], [180, 164], [300, 168], [330, 180], [322, 206], [300, 218], [60, 220]], 3.6) + lines([[[34, 186], [56, 192]], [[36, 200], [60, 200]], [[310, 184], [286, 190]]], 2.6)
+        + place(150, 124, drawHead('biji', { face: 'sleepy' }), -74, 1.75, 1.75)
+        // Schlafblase
+        + place(190, 92, shape(oval(16, -14, 19, 18), 2.8) + stroke([[4, -18], [8, -25], [14, -28]], 2.2)),
     },
     snow: {
       back: () => flat(box(84, 12, 196, 176), INK) + `<circle cx="244" cy="42" r="12" fill="${PAPER}"/>` + flat([[84, 116], [140, 106], [214, 112], [280, 102], [280, 188], [84, 188]], PAPER)
         + pine(112, 116, 0.7) + pine(258, 108, 0.85) + stroke([[84, 116], [140, 106], [214, 112], [280, 102]], 2.6)
         + lines([[[84, 188], [83, 10]], [[280, 188], [281, 10]], [[72, 12], [292, 11]], [[70, 188], [294, 189]]], 4.4) + screenDoor(2, 12, 64, 176, 2, 6) + screenDoor(296, 12, 62, 176, 2, 6)
-        + lines([[[150, 146], [172, 144]], [[192, 164], [218, 163]], [[118, 168], [134, 167]]], 2) + floor(200),
+        + floor(200),
     },
     fridge: {
-      back: () => frame(256, 74, 74, 126) + stroke([[256, 116], [330, 117]], 3) + lines([[[264, 88], [264, 104]], [[264, 128], [264, 150]]], 4) + text(300, 100, '牛乳', 14) + bottle(276, 73, true) + bottle(304, 73, true)
+      back: () => frame(256, 74, 74, 126) + stroke([[256, 116], [330, 117]], 3) + lines([[[264, 88], [264, 104]], [[264, 128], [264, 150]]], 4) + text(300, 100, '牛乳', 14) + bottle(276, 73, true) + place(314, 66, bottle(0, 0, true), -90) + clock(118, 62, 16, 2, 20)
         + tone(box(0, 0, WIDTH, 30), false) + stroke([[0, 31], [WIDTH, 30]], 2.8) + floor(200),
-      // Milch im Bart
-      front: () => shape([[176, 101, 1], [190, 100, 1], [189, 107], [185, 105], [183, 112], [179, 106]], 2),
+      // Milchbart
+      front: () => shape([[167, 94], [170, 90.5], [176, 92.5], [182, 90.5], [186, 94], [184, 97, 1], [180, 95.5], [176, 96.5], [172, 95.5], [168, 97, 1]], 1.6),
     },
     corridor: {
       back: () => tone([[0, 0], [WIDTH, 0], [232, 62], [128, 62]], true) + tone([[0, HEIGHT], [128, 150], [232, 150], [WIDTH, HEIGHT]], false)
-        + lines([[[0, 0], [128, 62]], [[WIDTH, 0], [232, 62]], [[0, HEIGHT], [128, 150]], [[WIDTH, HEIGHT], [232, 150]]], 3) + frame(128, 62, 104, 88, 3)
+        + lines([[[0, 0], [128, 62]], [[WIDTH, 0], [232, 62]], [[0, HEIGHT], [128, 150]], [[WIDTH, HEIGHT], [232, 150]]], 3) + frame(128, 62, 104, 88, 3) + flat(box(144, 66, 74, 83), INK)
         + shape([[142, 66, 1], [218, 66, 1], [216, 104], [198, 100], [181, 105], [163, 100], [144, 104]], 2.8) + text(180, 95, 'ゆ', 24)
         + place(180, 192, `<ellipse cx="0" cy="0" rx="36" ry="19" fill="${PAPER}"/>`) + slipper(180, 190, -90, 1.2),
     },
@@ -139,12 +169,28 @@ const { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = (() => {
       back: () => tone(box(0, 0, WIDTH, 128), true) + flakes(34, 9) + flat([[0, 128], [WIDTH, 128], [WIDTH, HEIGHT], [0, HEIGHT]], PAPER)
         + [[16, 132, 38, 26], [70, 122, 34, 24], [128, 118, 34, 20], [190, 117, 36, 21], [250, 121, 34, 24], [306, 126, 34, 26], [350, 138, 26, 30]].map(([x, y, w, h]) => shape([[x - w, y + h * 0.6], [x - w * 0.7, y - h * 0.6], [x, y - h], [x + w * 0.8, y - h * 0.5], [x + w, y + h * 0.5], [x, y + h * 0.8]], 3)).join('')
         + place(180, 118, catHead(0, 0, shape([[-15, -20, 1], [-14, -30], [0, -33], [15, -30], [16, -20, 1], [0, -17]], 2.8) + stroke([[-13, -25], [0, -27], [14, -25]], 2)
-          + shape([[31, 3, 1], [35, 10], [31, 14], [27, 10]], 2) + shape([[-31, 3, 1], [-27, 10], [-31, 14], [-35, 10]], 2) + shape([[25, 12, 1], [29, 19], [25, 23], [21, 19]], 2)), 0, 1.75, 1.75)
+          ), 0, 1.75, 1.75)
+        // Pappdeckel der Milchflasche
+        + shape(oval(304, 101, 21, 14), 2.8) + text(304, 105.5, '牛乳', 11.5)
         + slipper(66, 98, -10, 1.35)
         + flat([[0, 150], [60, 146], [128, 152], [180, 148], [240, 153], [304, 147], [WIDTH, 151], [WIDTH, HEIGHT], [0, HEIGHT]], PAPER) + stroke([[0, 150], [60, 146], [128, 152], [180, 148], [240, 153], [304, 147], [WIDTH, 151]], 3)
         + lines([[[24, 178], [48, 175], [72, 179]], [[118, 172], [142, 169], [166, 173]], [[206, 186], [236, 182], [262, 187]], [[290, 172], [316, 169], [338, 173]], [[90, 204], [122, 200], [150, 205]], [[256, 212], [282, 209], [306, 213]]], 2.4)
         + shape([[136, 156, 1], [138, 142], [150, 138], [160, 144], [161, 156, 1]], 2.8) + shape([[200, 156, 1], [201, 144], [211, 138], [222, 142], [225, 156, 1]], 2.8)
         + steam(96, 90) + steam(246, 84) + steam(330, 92) + steam(30, 80),
+    },
+    // Beckenrand: links die Katze im Wasser, vorn liegt Biji
+    faint: {
+      back: () => tone(box(0, 0, WIDTH, 96), true) + flat([[0, 96], [WIDTH, 96], [WIDTH, HEIGHT], [0, HEIGHT]], PAPER) + stroke([[0, 96], [180, 97], [WIDTH, 95]], 2.8)
+        + place(74, 104, catHead(0, 0, shape([[-15, -20, 1], [-14, -30], [0, -33], [15, -30], [16, -20, 1], [0, -17]], 2.8) + stroke([[-13, -25], [0, -27], [14, -25]], 2)), 0, 1.25, 1.25)
+        + flat([[0, 128], [150, 126], [166, 150], [150, 178], [0, 182]], PAPER) + stroke([[0, 128], [40, 125], [78, 129], [118, 125], [152, 128]], 3) + shape([[46, 132, 1], [47, 120], [56, 116], [64, 120], [66, 132, 1]], 2.6)
+        + shape([[-6, 172, 1], [40, 166], [110, 168], [146, 152], [152, 128], [166, 122], [178, 134], [174, 160], [150, 180], [100, 188], [-6, 190, 1]], 3) + lines([[[14, 146], [32, 143], [50, 147]], [[90, 150], [108, 147], [124, 151]]], 2.4) + steam(24, 84) + steam(132, 90),
+      // Sternchen über dem Kopf
+      front: () => [[182, 176, 7], [168, 196, 5], [178, 214, 6]].map(([x, y, r]) => lines([[[x - r, y], [x + r, y]], [[x, y - r], [x, y + r]], [[x - r * 0.6, y - r * 0.6], [x + r * 0.6, y + r * 0.6]]], 2.2)).join(''),
+    },
+    // Telefonat: Gasthaus links, Polizei rechts
+    call: {
+      back: () => tone([[196, 0], [WIDTH, 0], [WIDTH, HEIGHT], [166, HEIGHT]], false) + stroke([[196, -4], [166, 234]], 4.4) + sign(150, 26, 56, 26, '旅館', 16) + sign(326, 26, 52, 26, '警察', 16)
+        + shape([[-4, 42, 1], [40, 42, 1], [40, 84, 1], [28, 88], [18, 84], [18, 48, 1], [17, 85], [8, 89], [-4, 85, 1]], 2.8) + text(29, 72, 'ゆ', 15),
     },
     compare: {
       back: () => tone(box(0, 0, 178, HEIGHT), true) + place(90, 176, cat('right'), 0, 1.35, 1.35) + place(270, 176, cat('left'), 0, 1.35, 1.35)
@@ -153,31 +199,30 @@ const { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = (() => {
     busStop: {
       back: () => shape([[-6, 150, 1], [60, 96], [116, 132], [196, 78], [262, 128], [320, 96], [368, 130], [368, 150, 1]], 2.6) + flat([[0, 150], [WIDTH, 150], [WIDTH, HEIGHT], [0, HEIGHT]], PAPER) + stroke([[0, 204], [120, 201], [250, 206], [WIDTH, 202]], 3)
         + stroke([[238, 204], [238, 76]], 4) + shape(oval(238, 58, 22), 3.2) + text(238, 64, 'バス', 14) + frame(222, 86, 32, 40, 2.6) + lines([[[228, 96], [248, 96]], [[228, 105], [248, 105]], [[228, 114], [242, 114]]], 2),
-      // Hinweis auf Bijis Pantoffeln
-      front: () => shape(sharp([[106, 206], [168, 206], [168, 225], [106, 225]]), 2.4) + text(137, 220, 'トイレ', 13) + stroke([[166, 213], [177, 205]], 2.4),
     },
   };
 
-  function sceneSvg({ scene, cast = [], sound }, label = '') {
+  function sceneSvg({ scene, cast = [], sound, soundAt: [soundX, soundY] = [180, 30] }, label = '') {
     const s = SCENES[scene];
     if (!s) throw new Error(`Unbekannter Schauplatz: ${scene}`);
     const back = pen.with(scene, s.back);
-    const people = cast.map(({ id, x, y = GROUND, size = 0.75, behind, ...options }) => `<g transform="translate(${x} ${y}) scale(${size})">${drawFigure(id, options)}</g>`).join('');
+    const people = cast.map(({ id, x, y = GROUND, size = 0.75, turn = 0, ...options }) => `<g transform="translate(${x} ${y}) rotate(${turn}) scale(${size})">${drawFigure(id, options)}</g>`).join('');
     const front = s.front ? pen.with(`${scene}/vorn`, s.front) : '';
-    const noise = sound ? `<g transform="rotate(-5 180 30)">${text(180, 30, sound, 20, `stroke="${PAPER}" stroke-width="6" paint-order="stroke"`)}</g>` : '';
+    const noise = sound ? `<g transform="rotate(-5 ${soundX} ${soundY})">${text(soundX, soundY, sound, 20, `stroke="${PAPER}" stroke-width="6" paint-order="stroke"`)}</g>` : '';
     return `<svg class="scene" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="${label}">${TONES}<rect width="${WIDTH}" height="${HEIGHT}" fill="${PAPER}"/>${back}${people}${front}${noise}</svg>`;
   }
   const catSvg = (paw = 'right') => `<svg class="figure" viewBox="-44 -100 88 106" role="img" aria-label="Winkekatze">${pen.with('katze', () => cat(paw))}</svg>`;
   const catHeadSvg = () => `<svg class="figure" viewBox="-40 -38 80 62" role="img" aria-label="Katze">${pen.with('katzenkopf', () => catHead(0, 0))}</svg>`;
 
-  // Wer außer den sechs Figuren spricht: Name in der Sprechblase, Stimmhöhe, Kopf daneben
+  // Wer außer den sechs Figuren spricht: Name in der Sprechblase, Stimmhöhe, Kopf daneben. Menschen stehen auch in FIGURES (guest: true)
   const STORY_GUESTS = {
-    cat: { name: '猫', pitch: 1.8, head: catHeadSvg },
+    yamada: { name: '山田', pitch: 0.9, head: options => drawHeadSvg('yamada', options) },
+    cat: { name: '猫', pitch: 1.8, head: () => catHeadSvg() },
   };
   // Titelbilder der Geschichten (`cover` in data/stories.js)
   const STORY_COVERS = { cat: catSvg };
 
-  return { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS };
+  return { WIDTH, HEIGHT, SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS };

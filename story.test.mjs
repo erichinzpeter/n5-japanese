@@ -4,10 +4,11 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { storyText, storyKana, storyHtml, storyWords, chapterStarts, openChapters, visibleParts, storyScore } = require('./story.js');
+const { storyText, storyKana, storyHtml, storyWords, chapterStarts, openChapters, visibleParts, storyClues, storyGuess, knownCharacters, storyScore } = require('./story.js');
 const { STORIES } = require('./data/stories.js');
 const { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = require('./scenes.js');
 const { FIGURES } = require('./figures.js');
+const { CHARACTERS } = require('./data/characters.js');
 const { STORY_AUDIO } = require('./data/story-audio.js');
 const CONCEPTS = new Function(`${readFileSync(new URL('./data/concepts.js', import.meta.url), 'utf8')};return CONCEPTS`)();
 
@@ -28,6 +29,32 @@ test('hinter einer offenen Frage bleibt der Rest verborgen', () => {
   assert.equal(visibleParts(story), 2);
   assert.equal(visibleParts(story, { 1: 0 }), 4);
   assert.deepEqual(storyScore(story, { 1: 0, 3: 1 }), { right: 1, total: 2 });
+});
+
+test('Fallakte, eigener Verdacht und Steckbriefe', () => {
+  const clue = { jp: 'x', de: 'x' };
+  const options = [{ jp: 'a' }, { jp: 'b', isRight: true }];
+  const story = { parts: [{ quiz: { options, clue } }, { quiz: { options, clue: { jp: 'y' } } }, { quiz: { id: 'v', isGuess: true, options } }] };
+  assert.deepEqual(storyClues(story, { 0: 1 }), [clue]);
+  assert.deepEqual(storyClues(story, { 0: 1, 1: 0 }, 1), [clue], 'nur Hinweise vor der Frage');
+  assert.equal(storyGuess(story, { 2: 0 }, 'v'), options[0]);
+  assert.deepEqual(storyScore(story, { 0: 1, 1: 0, 2: 1 }), { right: 1, total: 2 }, 'der Verdacht zählt nicht');
+  const people = [{ id: 'a', facts: [{ jp: '1' }, { jp: '2', after: 'f1' }] }, { id: 'b', after: 'f1', facts: [] }];
+  assert.deepEqual(knownCharacters(people, () => false).map(c => [c.id, c.facts.length]), [['a', 1]]);
+  assert.deepEqual(knownCharacters(people, id => id === 'f1').map(c => [c.id, c.facts.length]), [['a', 2], ['b', 0]]);
+});
+
+test('Steckbriefe: Figuren, Fälle und Lesungen stimmen', () => {
+  const cases = new Set(STORIES.map(s => s.id));
+  for (const c of CHARACTERS) {
+    assert.ok(FIGURES[c.id] || STORY_GUESTS[c.id], c.id);
+    for (const { after } of [c, ...c.facts]) assert.ok(!after || cases.has(after), `${c.id}: ${after}`);
+    assert.ok(c.facts.some(f => !f.after || f.after === c.after), `${c.id} ohne Eintrag`);
+    for (const text of [c.name, c.role, ...c.facts.map(f => f.jp)]) assert.doesNotMatch(storyKana(text), /[㐀-鿿[\]{}|]/, text);
+  }
+  // Wer in einem Fall spricht, steht danach im Notizbuch
+  const known = new Set(CHARACTERS.map(c => c.id));
+  for (const who of STORIES.flatMap(s => s.parts.flatMap(p => p.lines || [])).map(l => l.who).filter(Boolean)) assert.ok(known.has(who), who);
 });
 
 test('täglich ein Kapitel, gezählt nach Kalendertagen', () => {
@@ -56,7 +83,7 @@ test('Geschichten sind eindeutig und in der Reihenfolge ihres Erscheinens', () =
 const textsOf = story => [['Titel', story.title], ...story.notes.map(n => ['Hinweis', n.jp]), ...story.parts.flatMap((p, i) => [
   p.heading && [`Teil ${i}`, p.heading],
   ...(p.lines || []).map(l => [`Teil ${i}`, l.jp]),
-  ...(p.quiz ? [p.quiz.question, ...p.quiz.options.map(o => o.jp)].map(t => [`Frage ${i}`, t]) : []),
+  ...(p.quiz ? [p.quiz.question, ...(p.quiz.clue ? [p.quiz.clue.jp] : []), ...p.quiz.options.map(o => o.jp)].map(t => [`Frage ${i}`, t]) : []),
 ].filter(Boolean))];
 
 for (const story of STORIES) {
@@ -82,6 +109,12 @@ for (const story of STORIES) {
       // Antworten sind Knöpfe, ein antippbares Wort darin zerrisse sie
       for (const o of quiz.options) assert.doesNotMatch(o.jp, /\{/, o.jp);
       assert.ok(!quiz.concept || known.has(quiz.concept), quiz.concept);
+      // Ein Verdacht braucht zu jeder Antwort eine Auflösung und die Stelle, an der sie steht
+      if (quiz.isGuess) {
+        assert.ok(quiz.options.every(o => o.verdict), quiz.question);
+        assert.ok(story.parts.some(p => p.verdict === quiz.id), quiz.id);
+      } else assert.ok(quiz.explanation, quiz.question);
+      assert.ok(quiz.options.every(o => Boolean(o.spot) === Boolean(quiz.scene)), quiz.question);
     }
     assert.ok(storyWords(story).length > 20);
     assert.ok(STORY_COVERS[story.cover], `Titelbild ${story.cover}`);

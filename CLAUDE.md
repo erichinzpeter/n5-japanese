@@ -28,10 +28,11 @@ git push origin main     # deployed automatisch via GitHub Pages, sofern die CI 
 - `data/comparisons.js` — `const COMPARISONS` (40 Einträge)
 - `data/adjsentences.js` — `const ADJ_SENTENCES` (40 Einträge)
 - `data/verbsentences.js` — `const VERB_SENTENCES` (72 Einträge)
-- `figures.js`   — die sechs Figuren der Geschichten als gezeichnete SVG-Strichmännchen: Figur, Pose, Gesicht, Ansicht, Gegenstand (pure module, `node --test`; in der App am Rundenende und in der Einführung)
+- `figures.js`   — die sechs Figuren der Geschichten und ihre Gäste (`guest: true`) als gezeichnete SVG-Strichmännchen: Figur, Pose, Gesicht, Ansicht, Gegenstand (pure module, `node --test`; in der App am Rundenende und in der Einführung)
 - `scenes.js`    — Schauplätze der Geschichten als gezeichnete Manga-Bilder, mit dem Stift aus `figures.js` (pure module, `node --test`)
-- `story.js`     — Auszeichnung der Geschichtentexte: Lesungen, antippbare Wörter, tägliches Freischalten der Kapitel, Auswertung (pure module, `node --test`)
+- `story.js`     — Auszeichnung der Geschichtentexte: Lesungen, antippbare Wörter, tägliches Freischalten der Kapitel, Fallakte, eigener Verdacht, Steckbriefe, Auswertung (pure module, `node --test`)
 - `data/stories.js` — `const STORIES` (1 Geschichte; Format steht im Dateikopf)
+- `data/characters.js` — `const CHARACTERS`: Steckbriefe der Figuren aus Bijis Sicht („Bijis Notizbuch“), wachsen mit jedem gelesenen Fall; was wirklich gilt, steht in `tools/neuer-fall.md`
 - `data/story-audio.js` — `const STORY_AUDIO`: Clips aus `audio/geschichten/` je Zeile und Namensnennung der Stimmen (erzeugt von `tools/story-audio.py`)
 - `tools/story-audio.py` — vertont eine Geschichte mit Aivis (über `uv run`) und prüft die Lesungen; Besetzung in `tools/story-voices.json`
 - `tools/neuer-fall.md` — Anleitung und Chronik für neue Geschichten (jeden Sonntag schreibt eine geplante Aufgabe einen Fall)

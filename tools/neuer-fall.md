@@ -11,15 +11,10 @@ wie ein Manga mit mehr Text, und etwas, das wirklich japanisch ist (Kultur, Umga
 
 ## Der Fall
 
-- **Biji und Mariko sind ein Detektiv-Duo.** So hat Eric die Serie festgelegt:
-  - *Biji* erzählt, ist immer in Eile und hält sich für den größten Detektiv. Er ist überzeugt, dass er die ganze Arbeit macht und jeden Fall
-    löst. Er ist tollpatschig und merkt auch das nicht.
-  - *Mariko* ist klug und ruhig, sieht alles und löst in Wirklichkeit jeden Fall. Sie lässt Biji in seinem Glauben, höchstens mit einer trockenen Bemerkung.
-  - *Geenen* ist Polizeichef. Von ihm kommt der Auftrag, am Ende bekommt er Bericht, und Biji streicht das Lob ein.
-  - **Der Witz:** Biji merkt es nie, die Leser immer. Seine Erzählung und das, was man sieht und hört, passen deshalb nicht zusammen: Er lobt sich,
-    zieht falsche Schlüsse und hält Marikos Hinweis kurz darauf für seine eigene Idee. Das nie erklären und nie auflösen. Was für das Rätsel zählt
-    (Hinweise, Aussagen, Orte, Zeiten), erzählt er trotzdem richtig, nur seine Deutung ist falsch.
-  - In Fall 1 war Geenen noch Gast im Ryokan. Fall 2 stellt ihn als Chef vor und erklärt das mit einem Satz.
+- **Biji und Mariko sind ein Detektiv-Duo.** So hat Eric die Serie festgelegt. Wer wer ist, steht unten unter „Figuren“.
+- **Der Witz:** Biji merkt nie, dass Mariko die Fälle löst, die Leser immer. Seine Erzählung und das, was man sieht und hört, passen deshalb nicht zusammen: Er lobt
+  sich, zieht falsche Schlüsse und hält Marikos Hinweis kurz darauf für seine eigene Idee. Das nie erklären und nie auflösen. Was für das Rätsel zählt (Hinweise,
+  Aussagen, Orte, Zeiten), erzählt er trotzdem richtig, nur seine Deutung ist falsch.
 - **Am Ort des Falls** leben andere Leute: Gäste mit gewöhnlichen japanischen Namen (山田さん, 佐藤さん …), höchstens drei pro Fall. Nakayama, Mähner und
   Braun kommen gelegentlich wieder.
 - **Der Kern ist japanisch.** Die Lösung hängt an einer Sitte, einem Brauch, einem Fabelwesen oder einer Höflichkeitsform
@@ -31,13 +26,37 @@ wie ein Manga mit mehr Text, und etwas, das wirklich japanisch ist (Kultur, Umga
   aus früheren Fällen. Kein Thema, Täter oder Trick aus der Chronik noch einmal.
 - **Vom Lehrbuch** (Japanisch im Sauseschritt) stammt nur der Zeichenstil. Keine Texte, Dialoge oder Bilder daraus übernehmen.
 
+## Figuren
+
+Verbindlich für jeden Fall, damit niemand plötzlich anders ist. Was eine Figur in einem Fall erlebt oder verrät, kommt danach hier dazu. Alte Einträge bleiben gültig.
+
+| Figur | Wer sie wirklich ist | So redet und handelt sie | Bisher erlebt |
+|---|---|---|---|
+| **Biji** (Erzähler) | Detektiv, eitel, immer in Eile, tollpatschig. Hält sich für den besten Japans und merkt keinen eigenen Fehler | Laut, mit Ausrufezeichen. わかりました！ kommt kurz nach Marikos Hinweis. Jedes Missgeschick war わざと oder ein Test. Beschuldigt gern den Falschen, notfalls alle | Fall 1: schlief bei der Nachtwache, kippte vor der sprechenden Katze um, fuhr in Toilettenpantoffeln heim und sucht seither einen Schuhdieb |
+| **Mariko** | Klug, ruhig, liest viel, hat alles schon dabei. Löst jeden Fall | Kurze Sätze und Fragen, aus denen man die Lösung ableiten kann. Trocken, nie gemein, stellt Biji nicht bloß | Fall 1: überführte Nakayama mit ない und いない, hält das Geheimnis der Katze |
+| **Geenen** | Polizeichef (署長), herzlich, gutgläubig, schwärmt für japanische Kultur | Ruft an und gibt den Auftrag, bekommt am Ende Bericht. 「さすがビジーさん！」 Liebt Bad und kalte Milch | Fall 1: feierte mit dreißig Kollegen im Gasthaus Nakayama. Weiß nichts von der Katze |
+| **Nakayama** | Wirt eines alten Ryokan in den Bergen, höflich, nervös, streng bei Pantoffeln | Sehr höflich, verschweigt etwas, wenn man nicht genau fragt | Fall 1: wusste, dass die Katze lebt |
+| **Yamada** | Antiquitätenhändler mit Baskenmütze, gemütlich, singt gern | Freundlich, sagt die Wahrheit, sieht aber immer verdächtig aus | Fall 1: von Biji zu Unrecht beschuldigt. Hätte die Katze gern gekauft |
+| **Die Katze** | Winkekatze, hundert Jahre alt, seit Mitternacht am Leben | Würdevoll, knapp, achtet auf Sitten und bezahlt alles | Fall 1: badete, trank Milch, hebt jetzt die linke Pfote |
+
+In der App stehen die Steckbriefe als „Bijis Notizbuch“ (`data/characters.js`), geschrieben aus Bijis Sicht und deshalb oft falsch gedeutet. **Nach jedem Fall** bekommt jede
+wichtige Figur dort einen oder zwei neue Einträge mit `after: 'fall-N'`, neue Gäste einen eigenen Steckbrief. Die Einträge erscheinen erst, wenn der Fall gelesen ist.
+
 ## Aufbau
 
 - `id: 'fall-N'`, `number: 'Fall N'`, `start: 'JJJJ-MM-TT'` = der Sonntag, an dem er erscheint. Neue Fälle ans Ende von `STORIES`.
 - **Sechs Kapitel** (sechs `heading`): Kapitel 1 am Sonntag ist ein kurzer Auftakt (2 Bilder, 6 bis 10 Zeilen), die Kapitel 2 bis 6
   erscheinen Montag bis Freitag (je 2 bis 4 Bilder, 10 bis 18 Zeilen). Kapitel 1 bis 5 enden mit einem Cliffhanger.
-- **Fragen:** in Kapitel 3 oder 4 ein `quiz` „Dein Verdacht“, am Ende des letzten Kapitels drei. Genau eine Antwort stimmt, der Text belegt sie.
-  Die falschen sind plausibel. Die richtige steht nicht immer an derselben Stelle.
+- **Die Leser ermitteln mit.** Zwei bis drei Fragen pro Kapitel, 13 bis 16 im ganzen Fall. Jede steht *vor* der Stelle, an der Mariko oder der Text die Antwort gibt.
+  Mischen: Aussage prüfen („Verhör“), schließen („Kombiniere“), eine Spur im Bild antippen („Spurensuche“, `scene` und `spot`, mindestens drei pro Fall; die
+  Stellen sind unsichtbar, die Spur muss man also im Bild wirklich erkennen), vorhersagen.
+  Reine Verständnisfragen höchstens eine pro Kapitel. Jede Erklärung nennt den Beleg und das Japanische daran.
+- **Fallakte:** Wer eine Frage beantwortet, bekommt mit `clue` einen Hinweis in die Akte, ohne Deutung, die die Lösung verrät.
+- **Eigener Verdacht:** in Kapitel 4 eine Frage mit `isGuess` und `id`. Sie zeigt die ganze Akte und wird nicht gewertet. `{ verdict: id }` steht direkt nach der Auflösung,
+  jede Antwort hat dafür ihr eigenes `verdict`. Der Verdacht ist die letzte Frage des Kapitels, alle Hinweise stehen davor. Keine Erklärung und kein
+  Eintrag der Akte zieht vorher den Schluss.
+- Erklärungen erklären die Sprache und den Beleg, nie den Witz.
+- Genau eine Antwort stimmt, Text oder Bild belegt sie. Die falschen sind plausibel, die richtige steht nicht immer an derselben Stelle.
 - **Hintergrund** (`notes`): drei bis fünf kurze, sachlich geprüfte Erklärungen auf Deutsch.
 - `teaser`, Titel und die Überschriften verraten die Lösung nicht.
 
@@ -57,8 +76,10 @@ wie ein Manga mit mehr Text, und etwas, das wirklich japanisch ist (Kultur, Umga
 
 - Neue Schauplätze in `SCENES` (`scenes.js`), 12 bis 18 Bilder pro Fall, Wiederverwendung erlaubt. Manga: Nahaufnahme, Weite,
   Dunkelheit mit Lichtkegel, Tempolinien, Geräusch (`sound`) wechseln.
-- Gleicher Filzstift, gleiche Rasterflächen. Alles Gezeichnete muss ohne Text erkennbar sein. Drinnen `indoors: true` (keine Straßenschuhe).
-- Neue Sprecher in `STORY_GUESTS`, neues Titelbild in `STORY_COVERS`. `figures.js` nur ergänzen; die sechs Figuren bleiben, wie sie sind.
+- Gleicher Filzstift, gleiche Rasterflächen. Alles Gezeichnete muss ohne Text erkennbar sein. Drinnen `indoors: true` (Pantoffeln), auf
+  Tatami `indoors: 'tatami'` (Socken). `turn` dreht eine Figur, etwa wenn sie liegt.
+- Neue Sprecher in `STORY_GUESTS`, neues Titelbild in `STORY_COVERS`. Menschen bekommen dazu eine eigene Zeichnung in `FIGURES`
+  mit `guest: true` (Vorbild `yamada`). `figures.js` sonst nicht ändern; die Figuren bleiben, wie sie sind.
 
 ## Stimmen
 
@@ -82,7 +103,8 @@ wie ein Manga mit mehr Text, und etwas, das wirklich japanisch ist (Kultur, Umga
    Fall etwa zehn Minuten, also im Hintergrund starten. Ein Abbruch schadet nicht, fertige Clips bleiben. Abweichende Lesungen mit `say` an der Zeile beheben,
    allgemeine unter `lesungen`. Danach geänderte Zeilen neu vertonen (gleicher Befehl). Ohne vollständige Vertonung nicht veröffentlichen, sondern den Grund melden.
 5. Schrift: `pip install fonttools brotli`, `python3 tools/subset-font.py --check`. Fehlt etwas, die Quelle laden (Adresse im Kopf des Skripts) und ohne `--check` ausführen.
-6. `sw.js` Cache-Name, `app-version` in `index.html` (Minor), `CHANGELOG.md`, Anzahl der Geschichten in `CLAUDE.md`, Chronik unten.
+6. `sw.js` Cache-Name, `app-version` in `index.html` (Minor), `CHANGELOG.md`, Anzahl der Geschichten in `CLAUDE.md`, Steckbriefe in `data/characters.js`,
+   Tabelle „Figuren“ und Chronik in dieser Datei.
 7. `node --test` und `node tools/smoke.mjs` müssen ohne Fehler durchlaufen.
 
 Titel und Beschreibung von Commit, Pull Request und Changelog verraten nichts: nur „Fall N: <deutscher Titel>“ und der Teaser. Eric liest mit.
@@ -91,4 +113,4 @@ Titel und Beschreibung von Commit, Pull Request und Changelog verraten nichts: n
 
 | Fall | Titel | Ort und Figuren | Japanischer Kern | Lösung und Sprachtrick | Zum Wiederaufgreifen |
 |---|---|---|---|---|---|
-| 1 | Die verschwundene Winkekatze | Eingeschneites Ryokan im Dezember; Biji, Mariko, Geenen, Wirt Nakayama, Katze | Tsukumogami, Badesitten, Schuhe und Toilettenpantoffeln, Pfoten der maneki-neko | Die Katze ist um Mitternacht hundert geworden und badet. Nakayama sagt いない statt ない. Spuren: keine Fußabdrücke, zwei Milchflaschen, Pantoffel im Flur | Die Katze lebt und hebt jetzt die linke Pfote (Gäste); Biji fuhr in Toilettenpantoffeln ab; nur Biji, Mariko und Nakayama kennen das Geheimnis; Bijis Besprechung |
+| 1 | Die verschwundene Winkekatze | Eingeschneites Ryokan im Dezember; Biji, Mariko, Wirt Nakayama, Gast Yamada, Katze; Geenen am Telefon | Tsukumogami, Badesitten, Schuhe und Toilettenpantoffeln, Pfoten der maneki-neko | Die Katze ist um Mitternacht hundert geworden und badet. Nakayama sagt いない statt ない. Spuren: keine Fußabdrücke, zwei Milchflaschen, Pantoffel im Flur, zu schwer für einen allein | Die Katze lebt und hebt jetzt die linke Pfote (Gäste); Biji fuhr in Toilettenpantoffeln ab und sucht den „Dieb“ seiner Schuhe; nur Biji, Mariko und Nakayama kennen das Geheimnis; Geenen feiert dort mit dreißig Leuten 忘年会 |

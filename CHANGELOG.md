@@ -4,6 +4,19 @@
 
 ---
 
+## [3.39.0] — 2026-12-28
+
+### Neu
+
+- **Selbst ermitteln.** Mehrere Fragen pro Kapitel, immer bevor die Geschichte die Antwort verrät: Aussagen prüfen, kombinieren und Spuren direkt im Bild antippen. Jeder Hinweis landet in der Fallakte. Vor der Auflösung legst du dich auf einen Verdacht fest.
+- **Bijis Notizbuch.** Steckbriefe aller Figuren unter den Geschichten, von Biji persönlich geschrieben. Nach jedem gelesenen Fall kommt etwas dazu.
+
+### Geändert
+
+- **Fall 1 neu geschrieben und neu gezeichnet**, damit alle Figuren zur Serie passen. Er hat jetzt sechs Kapitel und einen neuen Gast und steht wieder auf „Neu“.
+
+---
+
 ## [3.38.0] — 2026-12-28
 
 ### Neu

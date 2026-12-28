@@ -4,7 +4,7 @@
 //
 // Figur: Füße bei (0, 0), Höhe rund 195. Optionen:
 //   pose, face, view ('front' | 'side' | 'back'; side blickt nach rechts), flip (gespiegelt), talk (offener Mund), hold (Gegenstand),
-//   indoors (Pantoffeln statt Schuhen)
+//   indoors (true = Pantoffeln, 'tatami' = Socken, 'wc' = Toilettenpantoffeln)
 
 const INK = 'var(--ink, #161412)';
 const PAPER = 'var(--paper, #fff)';
@@ -321,8 +321,24 @@ const FIGURES = {
     under: () => stroke([[0, -77], [-1, -60]], 2.9) + dotAt(6, -70),
     body: (view, pose) => (view === 'back' ? '' : POSES[pose].folded || pose === 'read' ? lines([[[-9, -118], [-2, -97], [-1.5, -90]], [[9, -118], [0, -97]]], 2.9) : lines([[[-9, -118], [-2, -97], [-1, -60]], [[9, -118], [0, -97]]], 2.9) + dotAt(5, -86) + dotAt(6, -74)),
   },
+  // ===== Gäste der Geschichten (guest: nur dort zu sehen) =====
+  // Antiquitätenhändler im Yukata des Gasthauses, mit Baskenmütze und Koteletten
+  yamada: {
+    name: '山田さん', latin: 'Yamada', guest: true, nose: [37, 1], stance: 2, build: 'dress', wide: 8,
+    hair: {
+      front: () => ['', cap(0) + ticks([[[-32, -6], [-31, 4], [-28, 9]], [[32, -6], [31, 4], [28, 9]], [[-35, -5], [-35, 3]], [[35, -5], [35, 3]]])],
+      side:  () => ['', cap(-4) + ticks([[[-15, -10], [-16, 2], [-13, 11]], [[-20, -9], [-21, 3], [-18, 13]], [[-32, -4], [-33, 6], [-29, 15]], [[-26, -6], [-27, 6], [-24, 16]]])],
+      back:  () => ['', cap(0) + ticks([[[-26, -6], [-25, 10]], [[-15, -6], [-14, 14]], [[-3, -6], [-3, 16]], [[9, -6], [9, 14]], [[21, -6], [20, 10]]])],
+    },
+    // Yukata: Kragen links über rechts, Gürtel
+    under: () => obi(),
+    body: view => (view === 'back' ? obi() : lines([[[9, -119], [-1, -98], [-12, -86]], [[-9, -119], [-3, -106]], [[-2, -68], [3, -50]]], 2.9) + obi()),
+  },
 };
 
+function obi() { return black([[-24, -84, 1], [0, -81], [23, -84, 1], [25, -73, 1], [0, -70], [-26, -73, 1]]); }
+// Baskenmütze mit Stummel
+function cap(x) { return black([[x - 33, -14, 1], [x - 41, -25], [x - 30, -39], [x - 4, -44], [x + 25, -40], [x + 38, -28], [x + 32, -17, 1], [x + 14, -22], [x - 8, -22]]) + stroke([[x + 2, -43], [x + 5, -51]], 3.6); }
 function dotAt(...at) { const [x, y] = bent(at).map(num); return `<circle cx="${x}" cy="${y}" r="1.9" fill="${INK}"/>`; }
 function clip(x, y, angle) { return place(x, y, fill([[-6, -2, 1], [-1, -2.8], [6, -1.6, 1], [6.4, 1.8, 1], [0, 2.6], [-5.6, 2.2, 1]]), angle + vary(60) * 9); }
 // Helle Lücken zwischen den Schraffen in schwarzem Haar
@@ -557,6 +573,8 @@ const HEELS = [
 ];
 const SLIPPER = () => shape([[-4, 0], [-3, -3], [4, -6], [12, -5], [15, -1], [14, 4], [5, 5], [-3, 4]], 2.8) + stroke([[4, -5], [2, 0], [4, 4]], 2.4);
 function shoe([x, y], dir, angle, heels, foot, indoors) {
+  if (indoors === 'tatami') return place(x, y, shape([[-5, -4, 1], [5, -4], [12, -1], [15, 3], [10, 6], [-5, 6], [-7, 1]], 2.6) + stroke([[-5, -6], [4, -6]], 2), angle, dir);
+  if (indoors === 'wc') return place(x, y, shape([[-7, 1], [-4, -3], [6, -5], [17, -1], [18, 5], [8, 7], [-6, 7]], 2.4) + black([[4, -5], [13, -4], [18, 1], [17, 6], [5, 7]]), angle, dir);
   if (indoors) return place(x, y, SLIPPER(), angle, dir);
   // Offene Schuhe trägt eine Figur immer paarweise
   const pick = heels ? HEELS : vary(80) > 0.5 ? SHOES.slice(-1) : SHOES.slice(0, -1);
