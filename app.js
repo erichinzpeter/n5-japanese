@@ -2224,7 +2224,7 @@ const conceptChip = id => {
 
 // Eingesprochene Zeile; fehlt der Clip, liest die Stimme des Geräts mit der Stimmhöhe der Figur
 function storyClip(line) {
-  const file = STORY_AUDIO[openStory.id]?.clips[`${line.who || 'biji'}|${line.tone || ''}|${line.say || storyText(line.jp)}`];
+  const file = STORY_AUDIO[openStory.id]?.clips[`${line.who || 'biji'}|${line.say || storyText(line.jp)}`];
   return file ? ` data-clip="geschichten/${file}"` : '';
 }
 function speakStoryLine({ dataset: { clip, speak, pitch } }, onEnd) {

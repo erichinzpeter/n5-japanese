@@ -62,11 +62,9 @@ wie ein Manga mit mehr Text, und etwas, das wirklich japanisch ist (Kultur, Umga
 
 ## Stimmen
 
-- Die Besetzung steht in `tools/story-voices.json`. Biji, Mariko und Geenen behalten ihre Stimme immer. Ein neuer Gast bekommt einen Eintrag unter `stimmen`
-  mit einer Stimme aus `frei`, die zu Alter und Art passt und im selben Fall nicht doppelt vorkommt. Wer wiederkommt, klingt wie beim ersten Mal.
-- `tone` an einer Zeile wechselt die Tonlage, soweit die Figur sie hat, etwa Geenen `genervt`, wenn Biji sich lobt, oder `feurig`. Sparsam, etwa jede achte Zeile.
-- Andere Stimmen als die aus der Datei nur, wenn ihre Regeln (`policy.md` im VOICEVOX-Paket) die Nutzung mit Namensnennung erlauben.
-- Du kannst die Clips nicht hören. Verlass dich auf die Lesungsprüfung des Werkzeugs und schreib in den Bericht nie, dass die Stimmen gut klingen.
+- Die Besetzung steht in `tools/story-voices.json`, Eric hat sie nach Gehör ausgesucht. Wer dort eine Stimme hat, behält sie. Ein neuer Gast bekommt einen Eintrag
+  unter `stimmen` mit einer Stimme aus `frei`, die zu Alter und Art passt und im selben Fall nicht doppelt vorkommt. Gibt es keine, den Gast anders anlegen.
+- Nur Stimmen aus dieser Datei: Eric fand viele andere schrecklich, und du kannst sie nicht hören. Schreib deshalb auch nie, dass die Stimmen gut klingen.
 
 ## Ablauf
 
@@ -80,9 +78,9 @@ wie ein Manga mit mehr Text, und etwas, das wirklich japanisch ist (Kultur, Umga
      ist er spannend und witzig? Vergleich mit Fall 1.
    - *Rollen:* beide sollen auch sagen, ob Biji sich als Held fühlt, Mariko erkennbar die Lösung findet und beides ohne Erklärung komisch ist.
    Alle Fehler beheben und die sinnvollen Verbesserungen übernehmen. Nach Fehlern im Lektorat das korrigierte `text.txt` noch einmal lesen lassen, bis keiner mehr gemeldet wird.
-4. **Vertonung**, wenn der Text feststeht: `node tools/story-audio.mjs fall-N <Ordner außerhalb des Repos>`. Lädt beim ersten Mal VOICEVOX (2 GB) und braucht etwa
-   drei Minuten, also im Hintergrund starten; ein Abbruch schadet nicht, fertige Clips bleiben. Abweichende Lesungen mit `say` an der Zeile beheben, allgemeine
-   unter `lesungen`. Danach geänderte Zeilen neu vertonen (gleicher Befehl). Ohne vollständige Vertonung nicht veröffentlichen, sondern den Grund melden.
+4. **Vertonung**, wenn der Text feststeht: `uv run tools/story-audio.py fall-N <Ordner außerhalb des Repos>`. Lädt beim ersten Mal rund 5 GB und braucht für einen
+   Fall etwa zehn Minuten, also im Hintergrund starten. Ein Abbruch schadet nicht, fertige Clips bleiben. Abweichende Lesungen mit `say` an der Zeile beheben,
+   allgemeine unter `lesungen`. Danach geänderte Zeilen neu vertonen (gleicher Befehl). Ohne vollständige Vertonung nicht veröffentlichen, sondern den Grund melden.
 5. Schrift: `pip install fonttools brotli`, `python3 tools/subset-font.py --check`. Fehlt etwas, die Quelle laden (Adresse im Kopf des Skripts) und ohne `--check` ausführen.
 6. `sw.js` Cache-Name, `app-version` in `index.html` (Minor), `CHANGELOG.md`, Anzahl der Geschichten in `CLAUDE.md`, Chronik unten.
 7. `node --test` und `node tools/smoke.mjs` müssen ohne Fehler durchlaufen.

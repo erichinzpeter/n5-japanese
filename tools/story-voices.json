@@ -1,24 +1,20 @@
 {
   "stimmen": {
-    "biji":     { "id": 100, "tempo": 0.82, "credit": "VOICEVOX:黒沢冴白" },
-    "mariko":   { "id": 94,  "tempo": 0.8,  "credit": "VOICEVOX:中部つるぎ", "ton": { "wütend": 95, "leise": 96 } },
-    "geenen":   { "id": 13,  "tempo": 0.82, "credit": "VOICEVOX:青山龍星", "ton": { "feurig": 81, "genervt": 82, "froh": 83, "traurig": 85, "leise": 86 } },
-    "maehner":  { "id": 21,  "tempo": 0.8,  "credit": "VOICEVOX:剣崎雌雄" },
-    "braun":    { "id": 16,  "tempo": 0.8,  "credit": "VOICEVOX:九州そら", "ton": { "froh": 15, "genervt": 18, "leise": 19 } },
-    "nakayama": { "id": 42,  "tempo": 0.82, "credit": "VOICEVOX:ちび式じい" },
-    "cat":      { "id": 106, "tempo": 0.8,  "credit": "VOICEVOX:ユーレイちゃん(CV:神崎零)" }
+    "biji":     { "modell": "052bb693-112b-45be-b498-8e05aa9d6e5e", "stil": "通常",   "credit": "AI声優-銀芽" },
+    "mariko":   { "modell": "f5017410-fbb5-49e1-97cb-e785f42e15f5", "stil": "ノーマル", "credit": "凛音エル",
+                  "klang": "lowshelf=f=250:g=-4,equalizer=f=400:t=q:w=1:g=-3,equalizer=f=3500:t=q:w=0.8:g=6,highshelf=f=6000:g=8" },
+    "geenen":   { "modell": "47e53151-a378-46f3-abee-ce13aa07feb1", "stil": "ノーマル", "credit": "阿井田 茂" },
+    "maehner":  { "modell": "71e72188-2726-4739-9aa9-39567396fb2a", "stil": "ノーマル", "credit": "fumifumi" },
+    "braun":    { "modell": "baaae3c0-7b22-4605-8ba5-80c959b41a48", "stil": "ノーマル", "credit": "morioki" },
+    "nakayama": { "modell": "696c98a2-c0b7-4fe7-8cf2-c7e9b8a9bd82", "stil": "ノーマル", "credit": "ろてじん" },
+    "cat":      { "modell": "a59cb814-0083-4369-8542-f51a29e72af7", "stil": "おちつき", "credit": "まお" }
   },
   "frei": {
-    "junger Mann, frisch":          { "id": 11,  "credit": "VOICEVOX:玄野武宏", "ton": { "froh": 39, "genervt": 40, "traurig": 41 } },
-    "Mann, ruhig und verlässlich":  { "id": 52,  "credit": "VOICEVOX:雀松朱司" },
-    "Mann, weich und gehaucht":     { "id": 99,  "credit": "VOICEVOX:離途" },
-    "alter Mann, tief und rau":     { "id": 53,  "credit": "VOICEVOX:麒ヶ島宗麟" },
-    "Junge":                        { "id": 12,  "credit": "VOICEVOX:白上虎太郎", "ton": { "froh": 32, "ängstlich": 33, "genervt": 34, "traurig": 35 } },
-    "Frau, klug und klar":         { "id": 118, "credit": "VOICEVOX:夜語トバリ", "ton": { "froh": 119, "traurig": 120, "genervt": 121 } },
-    "Frau, reif":                   { "id": 109, "credit": "VOICEVOX:東北イタコ" },
-    "Frau, warm":                   { "id": 14,  "credit": "VOICEVOX:冥鳴ひまり" },
-    "Frau, hell und klar":          { "id": 2,   "credit": "VOICEVOX:四国めたん", "ton": { "genervt": 6, "leise": 36 } },
-    "junge Frau, munter":           { "id": 8,   "credit": "VOICEVOX:春日部つむぎ" }
+    "Mann, jung bis mittel":  { "modell": "71e72188-2726-4739-9aa9-39567396fb2a", "stil": "ノーマル", "credit": "fumifumi" },
+    "alter Mann":             { "modell": "696c98a2-c0b7-4fe7-8cf2-c7e9b8a9bd82", "stil": "ノーマル", "credit": "ろてじん" },
+    "Frau":                   { "modell": "baaae3c0-7b22-4605-8ba5-80c959b41a48", "stil": "ノーマル", "credit": "morioki" },
+    "Frau, etwas tiefer":     { "modell": "d6bfe943-6903-491f-8d01-454ad8f88c14", "stil": "のーまる", "credit": "様子ヶ丘シイナ" },
+    "junge Frau, ruhig":      { "modell": "1b2830f4-8cf1-4184-a0d9-3a1bace3a844", "stil": "標準",   "credit": "みちのくあいり" }
   },
-  "lesungen": { "日本": ["ニホン", 2], "日本人": ["ニホンジン", 4] }
+  "lesungen": { "日本": "にほん" }
 }

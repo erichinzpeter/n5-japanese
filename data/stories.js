@@ -2,8 +2,7 @@
 //
 // Text:  [漢字|かんじ] = Lesung über dem Kanji, {Wort|Bedeutung} = antippbares Wort (darf Lesungen enthalten, nicht in Antworten)
 // Zeile: who (ohne who = Erzähler Biji), jp, de, concept = Thema aus data/concepts.js,
-//        say = Text fürs Vorlesen, wenn die Stimme ein Kanji sonst falsch läse, loud = Schrei, sound = Geräusch im Bild,
-//        tone = Tonlage der Stimme (je Figur in tools/story-voices.json)
+//        say = Text fürs Vorlesen, wenn die Stimme ein Kanji sonst falsch läse, loud = Schrei, sound = Geräusch im Bild
 // start: 'JJJJ-MM-TT' = an diesem Tag erscheint Kapitel 1, danach täglich eins; ohne start ist alles offen
 // Erschienene Geschichten nicht mehr umbauen: Der Lesestand hängt an der Nummer des Teils.
 // Neue Geschichte schreiben: tools/neuer-fall.md
@@ -109,7 +108,7 @@ const STORIES = [
           { jp: 'もう[一人|ひとり]のお[客|きゃく]さんは、ゲーネンさんです。{ひげ|Bart}に、[白|しろ]い[物|もの]が{ついて|haften, dran sein (つく)}います。', de: 'Der andere Gast ist Geenen. An seinem Bart hängt etwas Weißes.' },
           { who: 'mariko', jp: 'ゲーネンさん。さっき、[何|なに]をしていましたか。', de: 'Geenen-san. Was haben Sie vorhin gemacht?' },
           { who: 'geenen', jp: '[温泉|おんせん]に[入|はい]ったり、{[歌|うた]|Lied}を[歌|うた]ったりしていました。それから、{[牛乳|ぎゅうにゅう]|Milch}を[飲|の]みました。', de: 'Ich habe gebadet, gesungen und so weiter. Und dann habe ich Milch getrunken.', concept: 'c-tari-tari' },
-          { who: 'geenen', tone: 'feurig', jp: 'お[風呂|ふろ]の[後|あと]で、[冷|つめ]たい[牛乳|ぎゅうにゅう]！ これが[日本|にほん]の{[文化|ぶんか]|Kultur}でしょう！', de: 'Nach dem Bad eine kalte Milch! Das ist doch japanische Kultur!' },
+          { who: 'geenen', jp: 'お[風呂|ふろ]の[後|あと]で、[冷|つめ]たい[牛乳|ぎゅうにゅう]！ これが[日本|にほん]の{[文化|ぶんか]|Kultur}でしょう！', de: 'Nach dem Bad eine kalte Milch! Das ist doch japanische Kultur!' },
           { who: 'mariko', jp: '[何本|なんぼん][飲|の]みましたか。', de: 'Wie viele Flaschen?' },
           { who: 'geenen', jp: '[一本|いっぽん]だけです。お[腹|なか]が{[弱|よわ]い|schwach, empfindlich}ですから。', de: 'Nur eine. Ich habe nämlich einen empfindlichen Magen.', concept: 'c-dake' },
           { jp: 'でも、{[冷蔵庫|れいぞうこ]|Kühlschrank}の[上|うえ]に、{[空|から]|leer}の{びん|Flasche}が[二本|にほん]ありました。', say: 'でも、冷蔵庫の上に、からのびんが二本ありました。', de: 'Aber auf dem Kühlschrank standen zwei leere Flaschen.' },

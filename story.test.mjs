@@ -96,12 +96,12 @@ for (const story of STORIES) {
     assert.equal(starts.length, 6, 'Auftakt am Sonntag, dann Montag bis Freitag');
   });
 
-  // Wie storyClip in app.js: Eine geänderte Zeile braucht einen neuen Clip (tools/story-audio.mjs)
+  // Wie storyClip in app.js: Eine geänderte Zeile braucht einen neuen Clip (tools/story-audio.py)
   test(`${story.id}: jede Zeile ist eingesprochen`, () => {
     const { credits, clips } = STORY_AUDIO[story.id];
-    const keys = story.parts.flatMap(p => p.lines || []).map(l => `${l.who || 'biji'}|${l.tone || ''}|${l.say || storyText(l.jp)}`);
+    const keys = story.parts.flatMap(p => p.lines || []).map(l => `${l.who || 'biji'}|${l.say || storyText(l.jp)}`);
     assert.deepEqual([...new Set(keys)].sort(), Object.keys(clips).sort());
-    assert.ok(credits.length && credits.every(c => c.startsWith('VOICEVOX:')));
+    assert.ok(credits.length);
   });
 
   test(`${story.id}: jedes Bild lässt sich zeichnen`, () => {

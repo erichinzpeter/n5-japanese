@@ -120,7 +120,7 @@ try {
     await page.waitForFunction(() => navigator.serviceWorker.controller);
     await page.click('[data-nav="stories"]');
     await page.click('#stories-content [data-story="fall-1"]');
-    if (!(await page.locator('#story-credits').innerText()).includes('VOICEVOX:')) report('Namensnennung der Stimmen fehlt');
+    if (!(await page.locator('#story-credits').innerText()).startsWith('Stimmen: ')) report('Namensnennung der Stimmen fehlt');
     await page.click('#story-play-btn');
     await page.waitForFunction(() => played.length >= 4);
     if (await page.locator('.story-line.is-spoken').count() !== 1) report('nicht genau eine Zeile markiert');

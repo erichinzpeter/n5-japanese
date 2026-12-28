@@ -8,7 +8,9 @@
 
 ### Neu
 
-- **Eingesprochene Geschichten.** Jede Figur hat eine eigene, natürlich klingende Stimme (VOICEVOX) statt der Stimme des Geräts. Einmal gehörte Zeilen laufen auch offline. Die Sprecher stehen unter jeder Geschichte.
+- **Eingesprochene Geschichten.** Jede Figur hat eine eigene Stimme von einer japanischen Sprach-KI (Aivis) statt der Stimme des Geräts. Einmal gehörte Zeilen laufen auch offline. Die Sprecher stehen unter jeder Geschichte.
+
+---
 
 ## [3.37.0] — 2026-12-28
 
