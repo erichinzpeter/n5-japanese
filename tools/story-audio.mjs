@@ -73,7 +73,37 @@ const lines = story.parts.flatMap(p => p.lines || []).map(line => {
   return { line, text: line.say || storyText(line.jp), who, voice, speaker: line.tone ? voice.ton[line.tone] : voice.id };
 });
 const pool = async (items, run) => { const queue = [...items]; await Promise.all([0, 1].map(async () => { while (queue.length) await run(queue.shift()); })); };
-await pool(lines, async l => { l.query = await (await call('/audio_query', { text: l.text, speaker: l.speaker })).json(); });
+
+// Damit es nicht abgehackt klingt: VOICEVOX macht am Komma fast so lange Pause wie am Satzende und trennt して｜います.
+// Deshalb jeden Satz einzeln abfragen (alle Pausen darin sind Kommas), て + います verbinden und die Pausen selbst setzen.
+const COMMA = 0.12, STOP = 0.5;   // Sekunden bei Tempo 1
+const isFlat = phrase => phrase.accent === phrase.moras.length;
+function joinTeIru(phrases) {
+  return phrases.reduce((out, p) => {
+    const before = out.at(-1);
+    if (before && !before.pause_mora && /[テデ]$/.test(before.moras.at(-1).text) && /^イ(マス|マシ|マセ|ル|タ|ナ)/.test(p.moras.map(m => m.text).join(''))) {
+      const accent = isFlat(before) ? before.moras.length + p.accent : before.accent;
+      out[out.length - 1] = { ...p, accent, moras: [...before.moras, ...p.moras] };
+    } else out.push(p);
+    return out;
+  }, []);
+}
+async function queryFor({ text, speaker }) {
+  let query;
+  const phrases = [], isStop = [];
+  for (const sentence of text.match(/.+?(?:[。！？]+(?!」)|$)/g)) {
+    query = await (await call('/audio_query', { text: sentence.trim(), speaker })).json();
+    const joined = joinTeIru(query.accent_phrases);
+    joined.at(-1).pause_mora = { text: '、', vowel: 'pau', vowel_length: 0, pitch: 0 };
+    phrases.push(...joined);
+    isStop.push(...joined.map((_, i) => i === joined.length - 1));
+  }
+  phrases.at(-1).pause_mora = null;
+  query.accent_phrases = await (await call('/mora_data', { speaker }, phrases)).json();   // Melodie über die ganze Zeile
+  query.accent_phrases.forEach((p, i) => { if (p.pause_mora) p.pause_mora.vowel_length = isStop[i] ? STOP : COMMA; });
+  return query;
+}
+await pool(lines, async l => { l.query = await queryFor(l); });
 
 // Beide Lesungen auf ihren Klang bringen: Hiragana, lange Vokale ausgeschrieben, は/へ wie gesprochen
 const VOWELS = { あ: 'あかさたなはまやらわがざだばぱゃぁ', い: 'いきしちにひみりぎじびぴぃ', う: 'うくすつぬふむゆるぐずぶぷゅぅ', え: 'えけせてねへめれげぜでべぺぇ', お: 'おこそとのほもよろごぞどぼぽょぉ' };
@@ -108,7 +138,7 @@ mkdirSync(CLIPS, { recursive: true });
 const clips = {};
 let made = 0;
 await pool(lines, async ({ line, text, who, voice, speaker, query }) => {
-  Object.assign(query, { speedScale: voice.tempo, intonationScale: line.loud ? 1.4 : 1.15, prePhonemeLength: 0.1, postPhonemeLength: 0.4, outputSamplingRate: RATE, outputStereo: false });
+  Object.assign(query, { speedScale: voice.tempo, intonationScale: line.loud ? 1.3 : 1, prePhonemeLength: 0.1, postPhonemeLength: 0.4, outputSamplingRate: RATE, outputStereo: false });
   const file = `${createHash('sha1').update(JSON.stringify([speaker, query, !!line.loud])).digest('hex').slice(0, 12)}.mp3`;
   clips[`${who}|${line.tone || ''}|${text}`] = file;
   if (existsSync(join(CLIPS, file))) return;

@@ -1,12 +1,12 @@
 {
   "stimmen": {
-    "biji":     { "id": 100, "tempo": 0.95, "credit": "VOICEVOX:黒沢冴白" },
-    "mariko":   { "id": 118, "tempo": 0.9,  "credit": "VOICEVOX:夜語トバリ", "ton": { "froh": 119, "traurig": 120, "genervt": 121 } },
-    "geenen":   { "id": 13,  "tempo": 0.95, "credit": "VOICEVOX:青山龍星", "ton": { "feurig": 81, "genervt": 82, "froh": 83, "traurig": 85, "leise": 86 } },
-    "maehner":  { "id": 21,  "tempo": 0.9,  "credit": "VOICEVOX:剣崎雌雄" },
-    "braun":    { "id": 16,  "tempo": 0.9,  "credit": "VOICEVOX:九州そら", "ton": { "froh": 15, "genervt": 18, "leise": 19 } },
-    "nakayama": { "id": 42,  "tempo": 0.95, "credit": "VOICEVOX:ちび式じい" },
-    "cat":      { "id": 106, "tempo": 0.9,  "credit": "VOICEVOX:ユーレイちゃん(CV:神崎零)" }
+    "biji":     { "id": 100, "tempo": 0.82, "credit": "VOICEVOX:黒沢冴白" },
+    "mariko":   { "id": 94,  "tempo": 0.8,  "credit": "VOICEVOX:中部つるぎ", "ton": { "wütend": 95, "leise": 96 } },
+    "geenen":   { "id": 13,  "tempo": 0.82, "credit": "VOICEVOX:青山龍星", "ton": { "feurig": 81, "genervt": 82, "froh": 83, "traurig": 85, "leise": 86 } },
+    "maehner":  { "id": 21,  "tempo": 0.8,  "credit": "VOICEVOX:剣崎雌雄" },
+    "braun":    { "id": 16,  "tempo": 0.8,  "credit": "VOICEVOX:九州そら", "ton": { "froh": 15, "genervt": 18, "leise": 19 } },
+    "nakayama": { "id": 42,  "tempo": 0.82, "credit": "VOICEVOX:ちび式じい" },
+    "cat":      { "id": 106, "tempo": 0.8,  "credit": "VOICEVOX:ユーレイちゃん(CV:神崎零)" }
   },
   "frei": {
     "junger Mann, frisch":          { "id": 11,  "credit": "VOICEVOX:玄野武宏", "ton": { "froh": 39, "genervt": 40, "traurig": 41 } },
@@ -14,6 +14,7 @@
     "Mann, weich und gehaucht":     { "id": 99,  "credit": "VOICEVOX:離途" },
     "alter Mann, tief und rau":     { "id": 53,  "credit": "VOICEVOX:麒ヶ島宗麟" },
     "Junge":                        { "id": 12,  "credit": "VOICEVOX:白上虎太郎", "ton": { "froh": 32, "ängstlich": 33, "genervt": 34, "traurig": 35 } },
+    "Frau, klug und klar":         { "id": 118, "credit": "VOICEVOX:夜語トバリ", "ton": { "froh": 119, "traurig": 120, "genervt": 121 } },
     "Frau, reif":                   { "id": 109, "credit": "VOICEVOX:東北イタコ" },
     "Frau, warm":                   { "id": 14,  "credit": "VOICEVOX:冥鳴ひまり" },
     "Frau, hell und klar":          { "id": 2,   "credit": "VOICEVOX:四国めたん", "ton": { "genervt": 6, "leise": 36 } },

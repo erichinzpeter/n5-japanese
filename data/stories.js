@@ -29,7 +29,7 @@ const STORIES = [
           { jp: '[十二月|じゅうにがつ]の[夜|よる]です。[山|やま]の[中|なか]は、{[雪|ゆき]|Schnee}で{まっ[白|しろ]|ganz weiß}です。', de: 'Eine Nacht im Dezember. In den Bergen ist alles weiß vom Schnee.' },
           { jp: 'ぼくの[名前|なまえ]はビジーです。[毎日|まいにち]とても{[忙|いそが]しい|beschäftigt}です。でも、[今日|きょう]はマリコさんと{[温泉|おんせん]|heiße Quelle, Thermalbad}に[来|き]ました。', de: 'Ich heiße Biji. Ich bin jeden Tag sehr beschäftigt. Aber heute bin ich mit Mariko zu einer heißen Quelle gekommen.' },
           { who: 'biji', jp: 'ぼくの[電話|でんわ]は、ここでは{つながりません|keine Verbindung bekommen (つながる)}。バスも、もうありません！', de: 'Mein Telefon hat hier keinen Empfang. Und es fährt auch kein Bus mehr!' },
-          { who: 'mariko', tone: 'froh', jp: 'いいですね。{やっと|endlich}{ゆっくり|in Ruhe, langsam}できます。', de: 'Schön. Endlich haben wir mal Ruhe.' },
+          { who: 'mariko', jp: 'いいですね。{やっと|endlich}{ゆっくり|in Ruhe, langsam}できます。', de: 'Schön. Endlich haben wir mal Ruhe.' },
         ],
       },
       {
@@ -193,7 +193,7 @@ const STORIES = [
           { who: 'cat', jp: 'ドアを{[閉|し]めて|schließen (閉める)}ください。[寒|さむ]いです。', de: 'Machen Sie bitte die Tür zu. Es ist kalt.' },
           { jp: '[猫|ねこ]が[話|はな]しました。', de: 'Die Katze hat gesprochen.' },
           { who: 'cat', jp: 'わたしは[百年間|ひゃくねんかん]、{ずっと|die ganze Zeit}[手|て]を[上|あ]げていました。だから、{[肩|かた]|Schulter}がとても{[痛|いた]い|schmerzhaft; es tut weh}です。', de: 'Ich habe hundert Jahre lang ununterbrochen die Pfote gehoben. Deshalb tut mir die Schulter furchtbar weh.' },
-          { who: 'mariko', tone: 'genervt', jp: '……お[湯|ゆ]に[入|はい]る[前|まえ]に、{[体|からだ]|Körper}を{[洗|あら]いました|waschen (洗う)}か。', de: '… Haben Sie sich gewaschen, bevor Sie ins Wasser gegangen sind?' },
+          { who: 'mariko', jp: '……お[湯|ゆ]に[入|はい]る[前|まえ]に、{[体|からだ]|Körper}を{[洗|あら]いました|waschen (洗う)}か。', de: '… Haben Sie sich gewaschen, bevor Sie ins Wasser gegangen sind?' },
           { who: 'cat', jp: '{もちろん|natürlich, selbstverständlich}です。ここは[日本|にほん]ですよ。', de: 'Selbstverständlich. Wir sind hier in Japan.' },
           { who: 'cat', jp: '[朝|あさ]{までに|bis spätestens}[帰|かえ]ります。ですから、だれにも[言|い]わないでください。', de: 'Bis zum Morgen bin ich zurück. Also sagen Sie es bitte niemandem.' },
         ],
@@ -233,7 +233,7 @@ const STORIES = [
           { jp: '[猫|ねこ]は[何|なに]も[言|い]いませんでした。でも、[少|すこ]し{[笑|わら]って|lachen, lächeln (笑う)}いました。', de: 'Die Katze sagte nichts. Aber sie lächelte ein bisschen.' },
           { who: 'biji', jp: 'もう[九時|くじ][五分|ごふん]です！ [会議|かいぎ]！', de: 'Es ist schon fünf nach neun! Die Besprechung!' },
           { jp: 'バスに[乗|の]る[前|まえ]に、マリコさんがぼくの[足|あし]を[見|み]ました。', de: 'Bevor wir in den Bus stiegen, sah Mariko auf meine Füße.', concept: 'c-koutsuu' },
-          { who: 'mariko', tone: 'genervt', jp: 'ビジーさん。それ、トイレのスリッパですよ。', de: 'Biji. Das da sind Toilettenpantoffeln.' },
+          { who: 'mariko', jp: 'ビジーさん。それ、トイレのスリッパですよ。', de: 'Biji. Das da sind Toilettenpantoffeln.' },
         ],
       },
       {
