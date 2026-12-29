@@ -5,6 +5,7 @@ const state = {
   direction: 'jp-de',
   mode: 'flashcard',  // 'flashcard' | 'mc' | 'drill' | 'compare'
   form: 'dict',       // 'dict' | 'masu' — nur Verben-Deck: Wörterbuchform vs. ます-Form
+  scope: 'situation', // Durchkonjugieren bei Verben: 'situation' (wenige Formen) | 'all' (Tabelle)
   drillGroups: null,  // Durchkonjugieren (Verben/Adjektive): IDs der gewählten Formgruppen
   deck: null,
   session: [],
@@ -95,7 +96,7 @@ function saveModalPrefs(deck, mode, direction, count, form, drillGroups) {
   const groups = drillGroupsFor(deck);
   // allForms: wer alle Formen übt, bekommt später ergänzte Formen automatisch dazu.
   const allForms = !!groups && !!drillGroups && drillGroups.length === groups.length;
-  prefs[deck] = { mode, direction, count, form, drillGroups, allForms };
+  prefs[deck] = { mode, direction, count, form, drillGroups, allForms, scope: state.scope };
   localStorage.setItem(MODAL_PREFS_KEY, JSON.stringify(prefs));
 }
 
@@ -110,7 +111,7 @@ function setActive(selector, isActive) {
 
 // Nur das Verben-Deck hat eine ます-Form, und die Konjugations-Drills fragen Formen schon
 // explizit ab — dort wäre der Toggle sinnlos. Überall sonst gilt zwingend 'dict'.
-// Die Richtung entfällt bei Grammatik und beim Durchkonjugieren (immer höfliche Form → Formen).
+// Die Richtung entfällt bei Grammatik und beim Durchkonjugieren (immer vorgegebene Form → Formen).
 // Formgruppen des Durchkonjugierens: nur Verben- und Adjektive-Deck.
 function drillGroupsFor(deck) {
   return deck === 'verben' ? DRILL_FORM_GROUPS.verb : deck === 'adjektive' ? DRILL_FORM_GROUPS.adj : null;
@@ -144,7 +145,7 @@ function renderDrillFormTiles(deck) {
   const all = document.createElement('button');
   all.className = 'mode-btn drillform-btn';
   all.dataset.groupAll = '1';
-  all.textContent = 'Alle (schwer)';
+  all.textContent = 'Alle';
   all.addEventListener('click', () => {
     const wasAll = selected.size === ids.length;
     selected.clear();
@@ -161,6 +162,8 @@ function syncFormToggle(deck) {
   const showForms = state.mode === 'drill' && !!drillGroupsFor(deck);
   document.getElementById('modal-drillforms-wrap').classList.toggle('hidden', !showForms);
   if (showForms) renderDrillFormTiles(deck);
+  document.getElementById('modal-scope-wrap').classList.toggle('hidden', !(showForms && deck === 'verben'));
+  setActive('#modal-scope-toggle .mode-btn', b => b.dataset.scope === state.scope);
   if (!show) state.form = 'dict';
   setActive('#modal-form-toggle .mode-btn', b => b.dataset.form === state.form);
   document.getElementById('modal-direction-wrap').classList.toggle('hidden', deck === 'grammar' || COMPARE_DECKS[deck] || state.mode === 'drill');
@@ -188,10 +191,13 @@ function openStartModal(homeDeck) {
   state.direction = initialDir;
   state.roundSize = initialCount;
   state.form = initialForm;
+  state.scope = prefs.scope === 'all' ? 'all' : 'situation';
   const groupDefs = drillGroupsFor(deck);
   if (groupDefs) {
     const known = groupDefs.map(g => g.id);
-    const saved = Array.isArray(prefs.drillGroups) ? prefs.drillGroups.filter(id => known.includes(id)) : [];
+    // Bei Verben ist die Wörterbuchform jetzt vorgegeben; wer sie gewählt hatte, übt stattdessen ます.
+    const renamed = id => deck === 'verben' && id === 'plain' ? 'masu' : id;
+    const saved = Array.isArray(prefs.drillGroups) ? prefs.drillGroups.map(renamed).filter(id => known.includes(id)) : [];
     // Ältere Einstellungen haben kein allForms und kennen なければなりません noch nicht.
     const allForms = prefs.allForms ?? known.every(id => id === 'nakereba' || saved.includes(id));
     state.drillGroups = saved.length && !allForms ? saved : known;
@@ -288,9 +294,12 @@ function collectDeckCards(deck) {
       // Eine Karte pro Wort; die SRS-Einträge hängen an den einzelnen Formen (srsIds).
       items.forEach(v => {
         const forms = drillFormsFor(v, state.drillGroups);
-        if (forms) cards.push({
+        const isSituational = forms?.kind === 'verb' && state.scope === 'situation';
+        if (isSituational) forms.fields = practiceFields(v, forms.fields, SITUATIONS, UNWILLED_VERBS);
+        if (forms?.fields.length) cards.push({
           item: v, type: 'drill', dir: 'fwd', id: v.id, forms,
-          srsIds: forms.fields.map(f => drillSrsId(v, f.key)),
+          isSituational,
+          srsIds: [...(forms.kind === 'verb' ? [DRILL_GROUP_KEY] : []), ...forms.fields.map(f => f.key)].map(key => drillSrsId(v, key)),
         });
       });
     } else if (deck === 'verben' && state.form === 'masu') {
@@ -352,7 +361,7 @@ function buildRound(deck, size) {
 // ===== SCREEN NAVIGATION =====
 // Zurück-Geste und Browser-Zurück gehen eine Ebene hoch, statt die App zu verlassen:
 // Start = 0, Startdialog und Unterseiten = 1, Grammatikthema und Geschichte = 2.
-const screenDepth = name => name === 'home' ? 0 : name === 'concept-detail' || name === 'story' ? 2 : 1;
+const screenDepth = name => name === 'home' ? 0 : ['concept-detail', 'story', 'verbforms'].includes(name) ? 2 : 1;
 
 function syncHistory(depth) {
   const current = history.state?.depth || 0;
@@ -370,6 +379,7 @@ function handlePopState() {
   cancelSpeech();
   if (depth === 0) renderHome();
   else if (document.getElementById('screen-story').classList.contains('active')) renderStoriesScreen();
+  else if (document.getElementById('screen-verbforms').classList.contains('active')) leaveVerbForms();
   else leaveConceptDetail();
 }
 
@@ -389,10 +399,12 @@ function showScreen(name) {
 function updateTabbar(name) {
   const bar = document.getElementById('tabbar');
   if (!bar) return;
-  const navName =
+  // Aus einer laufenden Runde heraus bleibt die Leiste weg: Ein Tipp darauf würde die Runde beenden.
+  const isInRound = state.verbFormsFrom === 'session' && (name === 'verbforms' || (name === 'concept-detail' && state.isConceptFromForms));
+  const navName = isInRound ? null :
     name === 'list' ? 'list' :
     name === 'stories' ? 'stories' :
-    (name === 'concepts' || name === 'concept-detail') ? 'concepts' :
+    ['concepts', 'concept-detail', 'verbforms'].includes(name) ? 'concepts' :
     name === 'home' ? 'home' : null;
   bar.classList.toggle('tabbar--hidden', navName === null);
   bar.querySelectorAll('.tab').forEach(t =>
@@ -477,7 +489,7 @@ function launchSession(deck, sessionCards, freePractice = false) {
     hintEl.textContent = state.mode === 'mc'
       ? '1–4 = Antwort wählen  ·  Leertaste = weiter'
       : isTypingMode(state.mode)
-        ? 'Enter = nächstes Feld · Enter im letzten Feld = prüfen'
+        ? `${deck === 'verben' ? '1–3 = Gruppe · ' : ''}Enter = nächstes Feld · Enter im letzten Feld = prüfen`
         : 'Leertaste = umdrehen  ·  1 = Wusste ich nicht  ·  3 = Wusste ich';
   }
 
@@ -722,21 +734,64 @@ const DRILL_ADVANCE_GUARD_MS = 400;
 const DRILL_WIDE_FROM = 9;
 const isWideField = field => !!field && field.reading.split('／')[0].length >= DRILL_WIDE_FROM;
 
-function drillInputHtml(field, idx, isWide = false) {
+// Was eine Verbform ausdrückt (data/verbforms.js); bei Adjektiven leer.
+function drillSaysHtml(field) {
+  const form = VERB_FORMS.find(f => f.key === field.key);
+  return form ? `<div class="drill-says drill-late hidden">${escHtml(form.says)}</div>` : '';
+}
+
+// label: Name fürs Screenreader-Feld; mit Situation verriete der Formname die Aufgabe.
+function drillInputHtml(field, idx, { isWide = false, label = field.label, saysHtml = '' } = {}) {
   return `
     <div class="drill-cell${isWide ? ' drill-cell--wide' : ''}">
       <input class="drill-input" data-idx="${idx}" lang="ja" autocomplete="off" autocorrect="off"
-             autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="${escHtml(field.label)}"${isWide ? ` placeholder="${escHtml(field.col)}"` : ''}>
+             autocapitalize="off" spellcheck="false" enterkeyhint="next" aria-label="${escHtml(label)}"${isWide ? ` placeholder="${escHtml(field.col)}"` : ''}>
       <div class="drill-solution hidden">
         <span>${escHtml(field.word)}</span>
         <span class="drill-solution-reading">${escHtml(field.reading)}${speakBtn(field.reading.split('／')[0], 'btn-speak-word')}</span>
       </div>
-      <div class="drill-rule hidden">${escHtml(field.rule)}</div>
+      <div class="drill-rule drill-late hidden">${escHtml(field.rule)}</div>
+      ${saysHtml}
     </div>`;
+}
+
+// Mit Situation: pro Form eine Aufgabe mit Lückensatz, nach dem Prüfen der ganze Satz.
+function situationHtml(item, field, idx, count) {
+  const own = findSituation(SITUATIONS, item, field.key);
+  const form = VERB_FORMS.find(f => f.key === field.key);
+  const taskHtml = own ? `
+      <div class="situation-task">${escHtml(own.situation)}</div>
+      <div class="situation-gap" lang="ja">${escHtml(situationGap(own.jp))}</div>
+      <div class="situation-reading" lang="ja">${escHtml(situationGap(own.reading))}</div>`
+    : `<div class="situation-task">${escHtml(form.cue)}</div>`;
+  const fullHtml = own ? `
+      <div class="situation-full drill-late hidden">
+        <div class="compare-full-main"><span lang="ja">${escHtml(situationFull(own.jp))}</span>${speakBtn(situationFull(own.reading), 'btn-speak-word')}</div>
+        <div class="compare-full-reading" lang="ja">${escHtml(situationFull(own.reading))}</div>
+        <div class="situation-de">${escHtml(own.de)}</div>
+      </div>` : '';
+  return `<div class="situation">
+      ${count > 1 ? `<div class="drill-row-label">Situation ${idx + 1}</div>` : ''}
+      ${taskHtml}
+      ${drillInputHtml(field, idx, { label: `Antwort ${idx + 1}` })}
+      <div class="situation-form drill-late hidden"><strong>${escHtml(form.label)}</strong> · ${escHtml(form.register)}<br>${escHtml(form.says)}</div>
+      ${fullHtml}
+    </div>`;
+}
+
+// Wählt die Formen erst beim Anzeigen; die Wiedervorlage übernimmt sie mit der Karte.
+function pickSituationalForms(card) {
+  if (!card.isSituational || card.isPicked) return;
+  const { cards } = loadSRS();
+  const fields = pickPracticeFields(card.forms.fields, f => cards[drillSrsId(card.item, f.key)],
+    f => !!findSituation(SITUATIONS, card.item, f.key), todayStr());
+  card.forms = { ...card.forms, fields, full: false };
+  card.isPicked = true;
 }
 
 function renderDrillCard() {
   const card = state.session[state.sessionIdx];
+  pickSituationalForms(card);
   const { item, forms } = card;
   const panel = prepareTypingPanel();
 
@@ -744,11 +799,11 @@ function renderDrillCard() {
   // Nur mit allen Feldern gibt es die Tabelle; bei einer Auswahl stehen alle Felder einzeln darunter.
   const tableFields = forms.full ? forms.fields.filter(f => f.col) : [];
   const rows = [...new Set(tableFields.map(f => f.row))];
-  // Die höfliche Gegenwart hat kein Feld — dort steht die vorgegebene Form.
+  // Die vorgegebene Form hat kein Feld (Verben: einfache Gegenwart, Adjektive: höfliche).
   const cell = (row, col) => {
     const f = tableFields.find(t => t.row === row && t.col === col);
     const isWide = tableFields.some(t => t.row === row && isWideField(t));
-    return f ? drillInputHtml(f, idx.get(f), isWide)
+    return f ? drillInputHtml(f, idx.get(f), { isWide, saysHtml: drillSaysHtml(f) })
              : `<div class="drill-given-cell${isWide ? ' drill-cell--wide' : ''}">${escHtml(forms.given.word)}</div>`;
   };
   const rowsHtml = rows.map(row => `
@@ -758,27 +813,74 @@ function renderDrillCard() {
   const extrasHtml = forms.fields.filter(f => !tableFields.includes(f)).map(f => `
     <div class="drill-extra${isWideField(f) ? ' drill-cell--wide' : ''}">
       <div class="drill-row-label">${escHtml(forms.full ? f.row : f.label)}</div>
-      ${drillInputHtml(f, idx.get(f))}
+      ${drillInputHtml(f, idx.get(f), { saysHtml: drillSaysHtml(f) })}
     </div>`).join('');
-
-  const kind = DRILL_KIND_LABELS[forms.kind] + (forms.group ? ` — Gruppe ${forms.group}` : '');
-  panel.innerHTML = `
-    <div class="drill-head">
-      <div class="card-type-label">${escHtml(kind)}</div>
-      <div class="drill-group-note">${escHtml(forms.groupNote)}</div>
-      <div class="drill-given">
-        <span class="drill-given-word">${escHtml(forms.given.word)}</span>
-        ${speakBtn(forms.given.reading.split('／')[0], 'btn-speak-word')}
-      </div>
-      <div class="drill-given-reading">${escHtml(forms.given.reading)}</div>
-      <div class="drill-meaning">${escHtml(item.meaning)}</div>
-    </div>
+  const fieldsHtml = card.isSituational ? forms.fields.map((f, i) => situationHtml(item, f, i, forms.fields.length)).join('') : `
     ${tableFields.length ? `<div class="drill-table">
       <div class="drill-col-head">einfach</div>
       <div class="drill-col-head">höflich</div>
       ${rowsHtml}
     </div>` : ''}
     <div class="drill-extras${tableFields.length ? '' : ' drill-extras--solo'}">${extrasHtml}</div>`;
+
+  if (forms.group && card.isGroupAsked === undefined) {
+    card.isGroupAsked = state.freePractice || isGroupAsked(loadSRS().cards[drillSrsId(item, DRILL_GROUP_KEY)], todayStr());
+  }
+  const groupHtml = card.isGroupAsked ? `
+    <div class="group-quiz" role="group" aria-label="Welche Gruppe?">
+      <div class="group-quiz-title">Welche Gruppe?</div>
+      ${DRILL_GROUPS.map(g => `<button type="button" class="group-btn" data-verb-group="${g.group}"><strong>${g.group}</strong>${g.name}</button>`).join('')}
+    </div>` : '';
+  const kind = DRILL_KIND_LABELS[forms.kind] + (forms.group && !card.isGroupAsked ? ` — Gruppe ${forms.group}` : '');
+  panel.innerHTML = `
+    <div class="drill-head">
+      <div class="card-type-label">${escHtml(kind)}</div>
+      <div class="drill-given">
+        <span class="drill-given-word">${escHtml(forms.given.word)}</span>
+        ${speakBtn(forms.given.reading.split('／')[0], 'btn-speak-word')}
+      </div>
+      <div class="drill-given-reading">${escHtml(forms.given.reading)}</div>
+      <div class="drill-meaning">${escHtml(item.meaning)}</div>
+      ${groupHtml}
+      <div class="drill-group-note${card.isGroupAsked ? ' hidden' : ''}" role="status">${escHtml(forms.groupNote)}</div>
+    </div>
+    <div class="drill-fields${card.isGroupAsked ? ' hidden' : ''}">
+      ${fieldsHtml}
+      ${forms.kind === 'verb' ? `<div class="drill-late hidden">${verbFormsBtn(item)}</div>` : ''}
+    </div>`;
+  if (card.isGroupAsked) askVerbGroup(card, panel);
+  else finishTypingPanel(panel);
+}
+
+// Schritt 1 bei Verben: erst die Gruppe, danach erscheinen die Felder. Auch nach einem Fehler
+// geht es weiter, denn die richtige Gruppe braucht man zum Bilden der Formen.
+const DRILL_GROUPS = [{ group: 1, name: 'Godan' }, { group: 2, name: 'Ichidan' }, { group: 3, name: 'unregelmäßig' }];
+
+function askVerbGroup(card, panel) {
+  panel.scrollTop = 0;
+  const resultEl = document.getElementById('drill-result');
+  resultEl.textContent = '';
+  resultEl.classList.remove('correct', 'wrong');
+  document.getElementById('drill-btn').classList.add('hidden');
+  panel.querySelectorAll('.group-btn').forEach(btn => {
+    btn.addEventListener('click', () => { if (!isFreshCard()) answerVerbGroup(card, panel, Number(btn.dataset.verbGroup)); });
+  });
+}
+
+function answerVerbGroup(card, panel, picked) {
+  if (card.isGroupRight !== undefined) return;
+  card.isGroupRight = picked === card.forms.group;
+  panel.querySelectorAll('.group-btn').forEach(btn => {
+    const group = Number(btn.dataset.verbGroup);
+    btn.disabled = true;
+    if (group === card.forms.group) btn.classList.add('is-right');
+    else if (group === picked) btn.classList.add('is-wrong');
+  });
+  const noteEl = panel.querySelector('.drill-group-note');
+  noteEl.textContent = `${card.isGroupRight ? 'Richtig.' : 'Leider nein.'} ${card.forms.groupNote}`;
+  noteEl.classList.remove('hidden');
+  panel.querySelector('.drill-fields').classList.remove('hidden');
+  document.getElementById('drill-btn').classList.remove('hidden');
   finishTypingPanel(panel);
 }
 
@@ -787,6 +889,7 @@ function prepareTypingPanel() {
   state.drillChecked = false;
   state.drillAllOk = false;
   renderProgress();
+  document.getElementById('drill-btn').classList.remove('hidden');
 
   // Flip-Karten-Bedienelemente gehören nicht zum Drill.
   document.getElementById('card-controls').style.display = 'none';
@@ -894,15 +997,16 @@ function checkDrill() {
     input.readOnly = true;
     input.classList.add(ok ? 'drill-input--ok' : 'drill-input--wrong');
     if (!ok) input.nextElementSibling.classList.remove('hidden');
-    // Bildungsweg bei allen Feldern (nur Drill-Zellen haben einen; Lücken in Vergleichen nicht).
-    const rule = input.parentElement.querySelector('.drill-rule');
-    if (rule) rule.classList.remove('hidden');
     return { field, ok };
   });
+  // Bildungsweg, Bedeutung und ganzer Satz stehen bei allen Feldern, auch bei richtigen.
+  panel.querySelectorAll('.drill-late').forEach(el => el.classList.remove('hidden'));
   if (card.type === 'compare') {
     panel.querySelector('.compare-reading').remove();
     panel.querySelector('.compare-after').classList.remove('hidden');
   }
+  // Die Gruppe zählt wie ein weiteres Feld.
+  if (card.isGroupRight !== undefined) results.unshift({ field: { key: DRILL_GROUP_KEY, label: 'Gruppe erkennen' }, ok: card.isGroupRight });
   recordDrillOutcome(card, results);
 
   const right = results.filter(r => r.ok).length;
@@ -946,7 +1050,8 @@ function advanceDrill() {
   cancelSpeech();
   const card = state.session[state.sessionIdx];
   if (state.drillAllOk) state.graduated.add(card.id);
-  else requeueCard(card);
+  // Bei der Wiedervorlage wird die Gruppe nur noch einmal gefragt, wenn sie falsch war.
+  else requeueCard({ ...card, isGroupAsked: card.isGroupRight === false, isGroupRight: undefined });
   state.sessionIdx++;
   if (state.sessionIdx >= state.session.length) renderDone();
   else renderCurrentCard();
@@ -1812,7 +1917,7 @@ function renderListDetail(item, tab) {
     <div class="list-detail-de">${escHtml(ex.de)}</div>`).join('<hr style="border:none;border-top:1px solid var(--border);margin:6px 0">')}
   </div>` : '';
   // Conjugation table for verbs and adjectives; returns '' for nouns/ausdruecke.
-  const formsHtml = renderFormsTable(item);
+  const formsHtml = renderFormsTable(item) + (verbForWord(item) ? verbFormsBtn(item) : '');
   return `${readingHtml}<div class="list-detail-text">${escHtml(item.meaning)}</div>${exHtml}${formsHtml}`;
 }
 
@@ -2101,6 +2206,7 @@ function openConceptDetail(id) {
   state.conceptsScrollTop = window.scrollY;
   state.isConceptFromSearch = document.getElementById('screen-list').classList.contains('active');
   state.isConceptFromStory = document.getElementById('screen-story').classList.contains('active');
+  state.isConceptFromForms = document.getElementById('screen-verbforms').classList.contains('active');
   showScreen('concept-detail');
   document.getElementById('concept-detail-title').textContent = c.title;
   document.getElementById('concept-detail-content').innerHTML =
@@ -2115,6 +2221,7 @@ function openConceptDetail(id) {
 function leaveConceptDetail() {
   cancelSpeech();
   if (state.isConceptFromSearch) { showScreen('list'); return; }
+  if (state.isConceptFromForms) { showScreen('verbforms'); window.scrollTo(0, state.conceptsScrollTop || 0); return; }
   if (state.isConceptFromStory) { showScreen('story'); window.scrollTo(0, state.conceptsScrollTop || 0); return; }
   renderConceptsScreen();
   window.scrollTo(0, state.conceptsScrollTop || 0);
@@ -2150,12 +2257,74 @@ function renderConceptsScreen() {
     ...[...byCat.keys()].filter(k => !CONCEPT_ORDER.includes(k)),
   ];
 
-  const html = [];
+  const html = [`<button type="button" class="verbforms-entry" data-verb-forms="">
+    <span><strong>Alle Verbformen</strong><br>Was jede Form ausdrückt und wie die drei Gruppen sie bilden</span><span aria-hidden="true">›</span></button>`];
   cats.forEach(cat => {
     html.push(`<div class="concept-category">${escHtml(cat)}</div>`);
     byCat.get(cat).forEach(c => html.push(renderConceptRow(c)));
   });
   document.getElementById('concepts-content').innerHTML = html.join('');
+}
+
+// ===== ALLE VERBFORMEN =====
+// Nachschlageseite: jede Form mit Bedeutung, Gegenüber und Bildung, für ein Verb des Decks
+// oder für je ein Beispiel der drei Gruppen.
+const VERB_EXAMPLES = ['飲む', '食べる', 'する'];
+const verbForWord = item => getItemsForTab('verben').find(v => v.word === item.word && v.reading === item.reading);
+const verbFormsBtn = item => `<button type="button" class="verbforms-link" data-verb-forms="${escHtml(item.word)}">Alle Formen von ${escHtml(item.word)} ansehen</button>`;
+
+function openVerbForms(word) {
+  cancelSpeech();
+  state.verbFormsFrom = document.querySelector('.screen.active').id.replace('screen-', '');
+  state.verbFormsScrollTop = window.scrollY;
+  const verbs = getItemsForTab('verben');
+  const byGroup = group => verbs.filter(v => drillForms(v)?.group === group);
+  const select = document.getElementById('verbforms-select');
+  select.innerHTML = `<option value="">${VERB_EXAMPLES.join(' · ')} (ein Beispiel je Gruppe)</option>` + DRILL_GROUPS.map(g => `
+    <optgroup label="Gruppe ${g.group} (${g.name})">${byGroup(g.group).map(v =>
+      `<option value="${escHtml(v.word)}">${escHtml(v.word)} (${escHtml(v.reading)}) – ${escHtml(v.meaning)}</option>`).join('')}</optgroup>`).join('');
+  select.value = word;
+  renderVerbForms(word);
+  showScreen('verbforms');
+}
+
+function leaveVerbForms() {
+  cancelSpeech();
+  if (state.verbFormsFrom === 'concepts') renderConceptsScreen();
+  else showScreen(state.verbFormsFrom);
+  window.scrollTo(0, state.verbFormsScrollTop || 0);
+}
+
+function renderVerbForms(word) {
+  const verbs = getItemsForTab('verben');
+  const shown = (word ? [word] : VERB_EXAMPLES).map(w => drillForms(verbs.find(v => v.word === w)));
+  const introHtml = word ? `<p class="drill-group-note">${escHtml(shown[0].groupNote)}</p>` : `
+    <div class="concept-block-label">So erkennst du die Gruppe</div>
+    <ol class="verbforms-steps">
+      <li><strong>する oder 来る</strong>, auch am Wortende (勉強する)? Gruppe 3.</li>
+      <li><strong>Endet nicht auf る</strong> (飲む, 書く, 買う)? Immer Gruppe 1.</li>
+      <li><strong>Vor る steht a, u oder o</strong> (分かる, 作る, 乗る)? Immer Gruppe 1.</li>
+      <li><strong>Vor る steht i oder e</strong> (起きる, 食べる)? Fast immer Gruppe 2. Ausnahmen in Gruppe 1: ${verbs.filter(v => /Ausnahme: Vor る/.test(drillForms(v)?.groupNote)).map(v => escHtml(v.word)).join(', ')}.</li>
+    </ol>`;
+  const blocksHtml = VERB_FORMS.map(form => {
+    const rows = shown.map(forms => ({ forms, field: form.key === 'dict' ? { ...forms.given, rule: '' } : forms.fields.find(f => f.key === form.key) }))
+      .filter(r => r.field);
+    if (!rows.length) return '';
+    return `<section class="verbform">
+      <h3 class="verbform-title" lang="ja">${escHtml(form.label)}</h3>
+      <div class="verbform-says">${escHtml(form.says)} <span class="verbform-example">飲む: „${escHtml(form.example)}“</span></div>
+      <div class="verbform-register">${escHtml(form.register)}</div>
+      ${rows.map(({ forms, field }) => `<div class="verbform-row">
+        <span class="verbform-group" aria-label="Gruppe ${forms.group}">${forms.group}</span>
+        <span class="verbform-main"><span class="verbform-word" lang="ja">${escHtml(field.word)}</span>
+          <span class="drill-solution-reading" lang="ja">${escHtml(field.reading)}</span>
+          ${field.rule ? `<span class="verbform-rule">${escHtml(field.rule)}</span>` : ''}</span>
+        ${speakBtn(field.reading.split('／')[0], 'btn-speak-word')}
+      </div>`).join('')}
+      ${form.concept ? `<button type="button" class="verbforms-link" onclick="openConceptDetail('${form.concept}')">Mehr dazu mit Beispielen</button>` : ''}
+    </section>`;
+  }).join('');
+  document.getElementById('verbforms-content').innerHTML = introHtml + blocksHtml;
 }
 
 // ===== GESCHICHTEN =====
@@ -2514,6 +2683,32 @@ function initEvents() {
     if (el.dataset.pitch) speakStoryLine(el);
     else speakJapanese(el.dataset.speak);
   }, true);
+
+  // Alle Verbformen
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-verb-forms]');
+    if (btn) openVerbForms(btn.dataset.verbForms);
+  });
+  document.getElementById('verbforms-back-btn').addEventListener('click', leaveVerbForms);
+  document.getElementById('verbforms-select').addEventListener('change', e => renderVerbForms(e.target.value));
+
+  // Start modal: Umfang (nur Durchkonjugieren bei Verben)
+  document.querySelectorAll('#modal-scope-toggle .mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.scope = btn.dataset.scope;
+      setActive('#modal-scope-toggle .mode-btn', b => b === btn);
+    });
+  });
+
+  // Gruppe per Taste 1–3 wählen
+  document.addEventListener('keydown', e => {
+    if (!/^[123]$/.test(e.key) || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!document.getElementById('screen-session').classList.contains('active') || state.mode !== 'drill') return;
+    const btn = document.querySelector(`#drill-panel .group-btn[data-verb-group="${e.key}"]:enabled`);
+    if (!btn) return;
+    e.preventDefault(); // sonst landet die Ziffer im ersten Feld, das gleich den Fokus bekommt
+    btn.click();
+  });
 
   document.addEventListener('keydown', e => {
     if (!e.target.matches('.list-row-summary') || (e.key !== 'Enter' && e.key !== ' ')) return;

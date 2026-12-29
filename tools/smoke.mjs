@@ -49,9 +49,10 @@ async function checkDeck(deck, { page, state, report }) {
     await page.waitForSelector('#screen-session.active');
     const text = await page.locator('#drill-panel:visible, #card-wrap:visible').first().innerText();
     if (!text.trim()) report('leere Karte');
+    // Klicks direkt nach dem Kartenwechsel ignoriert die App (isFreshCard).
+    await page.waitForFunction(() => !isFreshCard());
+    if (await page.locator('.group-btn:visible').count()) await page.locator('.group-btn').first().click();
     if (await page.locator('.drill-input:visible').count()) {
-      // Klicks direkt nach dem Kartenwechsel ignoriert die App (isFreshCard).
-      await page.waitForFunction(() => !isFreshCard());
       await page.click('#drill-btn');
       await page.waitForSelector('#drill-result.wrong');
     }
@@ -68,6 +69,50 @@ try {
   if (!decks.length) problems.push('Start: keine Decks gefunden');
 
   const queue = decks.map(deck => () => check(deck, ctx => checkDeck(deck, ctx)));
+  // Verben: Gruppe bestimmen, Situation lösen, Übersicht und zurück in dieselbe Runde
+  for (const scope of ['situation', 'all']) queue.push(() => check(`Verben, Umfang ${scope}`, async ({ page, report }) => {
+    await openHome(page);
+    await page.click('.deck-card[data-deck="verben"]');
+    await page.click('[data-mode="drill"]');
+    await page.click(`[data-scope="${scope}"]`);
+    await page.click('#modal-start-btn');
+    await page.waitForFunction(() => !isFreshCard());
+    if (await page.locator('.drill-input:visible').count()) report('Felder vor der Gruppe sichtbar');
+    await page.keyboard.press(String(await page.evaluate(() => state.session[0].forms.group)));
+    const answers = await page.evaluate(() => state.session[0].forms.fields.map(f => f.reading.split('／')[0]));
+    if (scope === 'situation' && answers.length !== 3) report(`${answers.length} Formen statt 3`);
+    const inputs = page.locator('.drill-input');
+    if (await inputs.first().inputValue()) report('Ziffer im ersten Feld');
+    for (let i = 0; i < answers.length; i++) await page.fill(`.drill-input[data-idx="${i}"]`, answers[i]);
+    await page.click('#drill-btn');
+    const result = await page.locator('#drill-result').innerText();
+    if (result !== `${answers.length + 1} / ${answers.length + 1} richtig`) report(result);
+    const saved = await page.evaluate(() => Object.keys(loadSRS().cards).length);
+    if (saved !== answers.length + 1) report(`${saved} Einträge im Lernstand`);
+    await page.click('#drill-panel .verbforms-link');
+    await page.locator('.verbform .verbforms-link').first().click();
+    await page.waitForSelector('#screen-concept-detail.active');
+    if (await page.locator('#tabbar').isVisible()) report('Leiste während der Runde sichtbar');
+    await page.goBack();
+    await page.waitForSelector('#screen-verbforms.active');
+    await page.goBack();
+    await page.waitForSelector('#screen-session.active');
+    await page.waitForFunction(() => Date.now() - state.drillCheckedAt > 500);
+    await page.click('#drill-btn');
+    if (await page.evaluate(() => state.graduated.size) !== 1) report('richtige Karte nicht gezählt');
+  }));
+  queue.push(() => check('Alle Verbformen', async ({ page, report }) => {
+    await openHome(page);
+    await page.click('[data-nav="concepts"]');
+    await page.click('.verbforms-entry');
+    if (await page.locator('.verbform').count() !== 13) report('nicht 13 Formen');
+    if (await page.locator('.verbform-row').count() !== 39) report('nicht drei Gruppen je Form');
+    await page.selectOption('#verbforms-select', '帰る');
+    if (!(await page.locator('#verbforms-content').innerText()).includes('帰りませんでした')) report('Formen von 帰る fehlen');
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) report('Seite breiter als der Bildschirm');
+    await page.click('#verbforms-back-btn');
+    await page.waitForSelector('#screen-concepts.active');
+  }));
   queue.push(() => check('Offline', async ({ context, page }) => {
     await openHome(page);
     await page.waitForFunction(() => navigator.serviceWorker.controller);

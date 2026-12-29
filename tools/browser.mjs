@@ -16,9 +16,10 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg' };
 export async function startServer() {
   const server = createServer(async (req, res) => {
-    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname));
+    const { pathname } = new URL(req.url, 'http://x');
+    const path = normalize(decodeURIComponent(pathname.endsWith('/') ? pathname + 'index.html' : pathname));
     try {
-      const body = await readFile(join(ROOT, path.endsWith('/') ? path + 'index.html' : path));
+      const body = await readFile(join(ROOT, path));
       res.writeHead(200, { 'Content-Type': TYPES[extname(path)] || 'text/html' }).end(body);
     } catch { res.writeHead(404).end(); }
   });

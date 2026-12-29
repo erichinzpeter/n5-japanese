@@ -1,4 +1,4 @@
-const CACHE = 'n5-v120';
+const CACHE = 'n5-v121';
 const VOICE_CACHE = 'n5-stimmen';   // Clips der Geschichten; Dateiname = Inhalt, also über Versionen hinweg gültig
 const ASSETS = [
   './',
@@ -9,6 +9,9 @@ const ASSETS = [
   './furigana.js',
   './cloze.js',
   './drill.js',
+  './practice.js',
+  './data/verbforms.js',
+  './data/situations.js',
   './compare.js',
   './dictionary-search.js',
   './data/dictionary.js',

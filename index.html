@@ -105,7 +105,7 @@
     </div>
 
     <div class="home-footer">
-      <div class="app-version">v3.40.0</div>
+      <div class="app-version">v3.41.0</div>
     </div>
   </div>
 
@@ -248,6 +248,16 @@
     <div id="concept-detail-content" class="list-content"></div>
   </div>
 
+  <!-- SCREEN: VERBFORMS (alle Formen eines Verbs) -->
+  <div id="screen-verbforms" class="screen">
+    <div class="list-header">
+      <button id="verbforms-back-btn" class="list-back-btn" aria-label="Zurück"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
+      <h2 class="list-title">Alle Verbformen</h2>
+    </div>
+    <select id="verbforms-select" class="verbforms-select" aria-label="Verb wählen"></select>
+    <div id="verbforms-content" class="verbforms-content"></div>
+  </div>
+
   <!-- Start modal -->
   <div id="start-modal" class="modal-overlay hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="start-modal-title">
     <div class="modal-card">
@@ -274,6 +284,14 @@
         <div class="mode-toggle" id="modal-form-toggle">
           <button class="mode-btn active" data-form="dict">Wörterbuch</button>
           <button class="mode-btn" data-form="masu">ます-Form</button>
+        </div>
+      </div>
+
+      <div class="modal-section hidden" id="modal-scope-wrap">
+        <div class="modal-label">Umfang</div>
+        <div class="mode-toggle" id="modal-scope-toggle">
+          <button class="mode-btn" data-scope="situation">Mit Situation</button>
+          <button class="mode-btn" data-scope="all">Alle Formen</button>
         </div>
       </div>
 
@@ -340,6 +358,9 @@
   <script src="furigana.js"></script>
   <script src="cloze.js"></script>
   <script src="drill.js"></script>
+  <script src="data/verbforms.js"></script>
+  <script src="data/situations.js"></script>
+  <script src="practice.js"></script>
   <script src="data/comparisons.js"></script>
   <script src="data/adjsentences.js"></script>
   <script src="data/verbsentences.js"></script>

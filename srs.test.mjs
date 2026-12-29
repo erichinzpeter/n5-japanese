@@ -210,3 +210,38 @@ test('buildDrillQueue: Form ohne Eintrag neben bewerteten zählt als fällig', (
   const q = srs.buildDrillQueue([drillCard('v1', ['te', 'tai'])], state, '2026-10-20', 1);
   assert.deepEqual(q.map(c => c.id), ['v1']);
 });
+
+test('buildDrillQueue: fehlende Gruppe oder ます-Form macht ein geübtes Verb nicht fällig', () => {
+  const state = { v: 1, cards: {
+    'v1-drill-te': { box: 4, seen: '2026-10-20', due: '2026-10-27' },
+  } };
+  const q = srs.buildDrillQueue([drillCard('v1', ['group', 'masu', 'te'])], state, '2026-10-20', 1);
+  assert.deepEqual(q, []);
+});
+
+test('buildDrillQueue: eine fällige Gruppe macht das Verb fällig', () => {
+  const state = { v: 1, cards: {
+    'v1-drill-te': { box: 4, seen: '2026-10-19', due: '2026-10-26' },
+    'v1-drill-group': { box: 1, seen: '2026-10-19', due: '2026-10-20' },
+  } };
+  const q = srs.buildDrillQueue([drillCard('v1', ['group', 'te'])], state, '2026-10-20', 1);
+  assert.deepEqual(q.map(c => c.id), ['v1']);
+});
+
+test('buildDrillQueue: mit Situation machen neue Formen ein geübtes Verb nicht fällig', () => {
+  const state = { v: 1, cards: { 'v1-drill-te': { box: 2, seen: '2026-10-20', due: '2026-10-22' } } };
+  const card = { ...drillCard('v1', ['te', 'tai', 'nai']), isSituational: true };
+  assert.deepEqual(srs.buildDrillQueue([card], state, '2026-10-20', 1), []);
+  assert.deepEqual(srs.buildDrillQueue([card], state, '2026-10-22', 1).map(c => c.id), ['v1']);
+});
+
+test('buildDrillQueue: eine neu gewählte Form kommt dran, auch wenn die Gruppe schon bekannt ist', () => {
+  const state = { v: 1, cards: {
+    'v1-drill-nai': { box: 2, seen: '2026-10-19', due: '2026-10-21' },
+    'v1-drill-group': { box: 2, seen: '2026-10-19', due: '2026-10-21' },
+  } };
+  for (const isSituational of [true, false]) for (const key of ['tai', 'masu']) {
+    const card = { ...drillCard('v1', ['group', key]), isSituational };
+    assert.deepEqual(srs.buildDrillQueue([card], state, '2026-10-20', 1).map(c => c.id), ['v1'], `${key}, ${isSituational}`);
+  }
+});

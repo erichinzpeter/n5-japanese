@@ -2558,6 +2558,23 @@ body {
 
 .drill-solution .btn-speak-word { font-size: 15px; padding: 0; min-width: 44px; min-height: 44px; margin: -12px -8px; }
 
+/* Verben, Schritt 1: Gruppe bestimmen */
+.group-quiz { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+.group-quiz-title { grid-column: 1 / -1; font-size: 15px; color: var(--text); }
+.group-btn {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 60px; padding: 8px 4px;
+  border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 13px; cursor: pointer;
+}
+.group-btn strong { font-size: 20px; color: var(--text); }
+.group-btn:hover:enabled, .group-btn:focus-visible { border-color: var(--accent); }
+.group-btn:disabled { cursor: default; opacity: 0.5; }
+.group-btn.is-right { border-color: var(--btn-gut); opacity: 1; }
+.group-btn.is-wrong { border-color: var(--btn-nochmal); opacity: 1; }
+.drill-group-note.hidden, .drill-fields.hidden, #drill-btn.hidden { display: none; }
+
 /* Gruppen-Erklärung oben und Bildungsweg unter jedem Feld */
 .drill-group-note {
   margin-top: 6px;
@@ -2572,7 +2589,56 @@ body {
   line-height: 1.35;
   color: var(--text-dim);
 }
-.drill-rule.hidden { display: none; }
+.drill-late.hidden { display: none; }
+.drill-says { margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+
+/* Durchkonjugieren mit Situation */
+.situation { padding: 14px 0; border-top: 1px solid var(--border); }
+.situation .drill-row-label { margin-top: 0; }
+.situation-task { margin-top: 2px; font-size: 16px; line-height: 1.45; color: var(--text); }
+.situation-gap { margin-top: 8px; font-family: var(--font-display); font-size: 18px; color: var(--text); }
+.situation-reading { font-family: var(--font-display); font-size: 13px; color: var(--text-muted); }
+.situation .drill-cell { margin-top: 8px; }
+.situation-form { margin-top: 10px; padding-left: 10px; border-left: 2px solid var(--accent); font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+.situation-form strong { color: var(--text); }
+.situation-full { margin-top: 10px; }
+.situation-de { margin-top: 2px; font-size: 14px; color: var(--text-muted); }
+
+/* Seite „Alle Verbformen“ */
+.verbforms-link {
+  min-height: 44px; margin-top: 8px; padding: 0; border: none; background: none;
+  color: var(--accent); font-family: var(--font-ui); font-size: 14px; text-align: left; cursor: pointer;
+}
+.verbforms-entry {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: calc(100% - 32px);
+  margin: 4px 16px 8px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text-muted);
+  font-family: var(--font-ui); font-size: 14px; line-height: 1.45; text-align: left; cursor: pointer;
+}
+.verbforms-entry strong { font-size: 16px; color: var(--text); }
+#screen-verbforms { max-width: 640px; margin: 0 auto; width: 100%; }
+.verbforms-select {
+  display: block; width: calc(100% - 32px); min-height: 44px; margin: 0 16px; padding: 8px 10px;
+  border: 1px solid var(--border-light); border-radius: var(--radius-sm);
+  background: var(--surface); color: var(--text); font-family: var(--font-display); font-size: 16px;
+}
+.verbforms-content { padding: 8px 16px calc(88px + env(safe-area-inset-bottom)); }
+.verbforms-steps { margin-left: 20px; font-size: 15px; line-height: 1.55; color: var(--text-muted); }
+.verbforms-steps li { margin-bottom: 4px; }
+.verbforms-steps strong { color: var(--text); }
+.verbform { padding: 18px 0 10px; border-bottom: 1px solid var(--border); }
+.verbform-title { font-family: var(--font-display); font-size: 18px; color: var(--text); }
+.verbform-says { margin-top: 4px; font-size: 15px; line-height: 1.5; color: var(--text); }
+.verbform-example { color: var(--text-muted); }
+.verbform-register { margin-top: 2px; font-size: 13px; color: var(--text-dim); }
+.verbform-row { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.verbform-group {
+  flex: 0 0 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border-light);
+  display: grid; place-items: center; font-size: 13px; color: var(--text-muted);
+}
+.verbform-main { flex: 1; min-width: 0; }
+.verbform-word { font-family: var(--font-display); font-size: 18px; color: var(--text); }
+.verbform-rule { display: block; font-size: 13px; line-height: 1.4; color: var(--text-dim); }
 
 .drill-extras--solo { margin-top: 14px; padding-top: 0; border-top: none; }
 
@@ -2685,7 +2751,7 @@ body {
   .modal-card { max-width: 680px; }
   .modal-card { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; align-items: start; }
   .modal-title, .modal-footer { grid-column: 1 / -1; }
-  #modal-drillforms-wrap { grid-column: 2; grid-row: 2 / span 2; }
+  #modal-drillforms-wrap { grid-column: 2; grid-row: 2 / span 3; }
 
   #screen-session { max-width: none; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
   #screen-session.active {
