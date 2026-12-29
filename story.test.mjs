@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { storyText, storyKana, storyHtml, storyWords, chapterStarts, openChapters, visibleParts, storyClues, storyGuess, knownCharacters, storyScore } = require('./story.js');
+const { storyText, storyKana, storyHtml, spokenHtml, storyWords, chapterStarts, openChapters, visibleParts, storyClues, storyGuess, knownCharacters, storyScore } = require('./story.js');
 const { STORIES } = require('./data/stories.js');
 const { SCENES, sceneSvg, catSvg, STORY_GUESTS, STORY_COVERS } = require('./scenes.js');
 const { FIGURES } = require('./figures.js');
@@ -21,6 +21,13 @@ test('Text, Kana und HTML aus der Auszeichnung', () => {
   const html = storyHtml(markup);
   assert.match(html, /data-word="お客さん" data-kana="おきゃくさん" data-meaning="Gast">お<ruby>客<rt>きゃく<\/rt><\/ruby>さん<\/button>/);
   assert.equal(html.match(/<button/g).length, 1);
+});
+
+test('gesprochene Wörter sind umhüllt, auch über den Rand eines antippbaren Worts hinweg', () => {
+  const html = spokenHtml('{[駅|えき]|Bahnhof}の[前|まえ]&', ['駅の', '前&']);
+  assert.equal(html.replace(/<button[^>]*>/, '<button>'),
+    '<button><span class="story-spoken" data-at="0"><ruby>駅<rt>えき</rt></ruby></span></button>'
+    + '<span class="story-spoken" data-at="0">の</span><span class="story-spoken" data-at="1"><ruby>前<rt>まえ</rt></ruby>&amp;</span>');
 });
 
 test('hinter einer offenen Frage bleibt der Rest verborgen', () => {
@@ -138,8 +145,19 @@ for (const story of STORIES) {
   // Wie storyClip in app.js: Eine geänderte Zeile braucht einen neuen Clip (tools/story-audio.py)
   test(`${story.id}: jede Zeile ist eingesprochen`, () => {
     const { credits, clips } = STORY_AUDIO[story.id];
-    const keys = story.parts.flatMap(p => p.lines || []).map(l => `${l.who || 'biji'}|${l.say || storyText(l.jp)}`);
-    assert.deepEqual([...new Set(keys)].sort(), Object.keys(clips).sort());
+    const keyOf = l => `${l.who || 'biji'}|${l.say || storyText(l.jp)}`;
+    const lines = story.parts.flatMap(p => p.lines || []);
+    assert.deepEqual([...new Set(lines.map(keyOf))].sort(), Object.keys(clips).sort());
+    for (const line of lines) {
+      const { words, normal, slow } = clips[keyOf(line)];
+      assert.equal(words.join(''), storyText(line.jp));
+      assert.equal(spokenHtml(line.jp, words).replace(/<span class="story-spoken" data-at="\d+">|<\/span>/g, ''), storyHtml(line.jp));
+      for (const { starts } of [normal, slow]) {
+        assert.equal(starts.length, words.length, line.jp);
+        assert.ok(starts.every((s, i) => s >= 0 && (!i || s > starts[i - 1])), `${line.jp}: ${starts}`);
+      }
+      assert.ok(slow.starts.at(-1) >= normal.starts.at(-1), line.jp);
+    }
     assert.ok(credits.length);
   });
 
@@ -156,7 +174,7 @@ for (const story of STORIES) {
 test('alle Clips der Geschichten sind da, keiner liegt ungenutzt herum', () => {
   const dir = new URL('./audio/geschichten/', import.meta.url);
   assert.ok(existsSync(dir));
-  assert.deepEqual(readdirSync(dir).sort(), [...new Set(Object.values(STORY_AUDIO).flatMap(s => Object.values(s.clips)))].sort());
+  assert.deepEqual(readdirSync(dir).sort(), [...new Set(Object.values(STORY_AUDIO).flatMap(s => Object.values(s.clips)).flatMap(c => [c.normal.file, c.slow.file]))].sort());
 });
 
 test('kein Schauplatz liegt ungenutzt herum, Unbekanntes wird gemeldet', () => {

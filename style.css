@@ -2907,7 +2907,8 @@ body {
 .story-line--loud .story-bubble { border-width: 5px; border-radius: 6px; }
 .story-line--loud .story-jp { font-weight: 800; font-size: 24px; }
 .story-line--loud .story-bubble::before { display: none; }
-.story-line.is-spoken .story-bubble { background: #ffe9a8; --paper: #ffe9a8; }
+.story-line.is-spoken .story-bubble { background: #fff4cf; --paper: #fff4cf; }
+.story-spoken.is-now { background: #ffc531; box-shadow: 0 0 0 2px #ffc531; border-radius: 3px; }
 
 .story-avatar { flex: none; width: 48px; height: 48px; }
 .story-avatar .figure { width: 100%; height: 100%; }

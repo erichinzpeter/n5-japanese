@@ -34,7 +34,7 @@ const AUDIO_OFF_KEY = 'n5_audio_off';
 const STORIES_KEY = 'n5_stories';           // { [id]: { answers: { [Teil]: Auswahl }, isDone, chapters: gesehene Kapitel } }
 const FURIGANA_OFF_KEY = 'n5_furigana_off';
 const STORY_SLOW_KEY = 'n5_story_slow';
-const SLOW_TEMPO = 0.75;
+const SLOW_TEMPO = 0.85;   // für die Gerätestimme; die Clips gibt es fertig in beiden Tempi
 
 // A new service worker activated while the user was mid-session: reload is
 // deferred until the next home visit so it never interrupts a running round.
@@ -1639,15 +1639,9 @@ function loadClip(file) {
   return p;
 }
 
-function slowedBuffer(ctx, buffer, tempo) {
-  const samples = stretchSpeech(buffer.getChannelData(0), buffer.sampleRate, tempo);   // alle Clips sind mono
-  const slowed = ctx.createBuffer(1, samples.length, buffer.sampleRate);
-  slowed.copyToChannel(samples, 0);
-  return slowed;
-}
-
-// onEnd nur nach dem natürlichen Ende, onFail, wenn der Clip nicht zu laden ist (offline, noch nie gehört)
-function playClip(file, { onEnd, onFail, tempo = 1 }) {
+// onEnd nur nach dem natürlichen Ende, onFail, wenn der Clip nicht zu laden ist (offline, noch nie gehört).
+// onTime bekommt in jedem Bild die Sekunde im Clip, die gerade zu hören ist, und null, sobald er endet oder abbricht.
+function playClip(file, { onEnd, onFail, onTime }) {
   cancelSpeech();
   const token = {};
   playToken = token;
@@ -1655,13 +1649,26 @@ function playClip(file, { onEnd, onFail, tempo = 1 }) {
     if (playToken !== token) return; // superseded while fetching/decoding
     const ctx = getAudioCtx();
     const src = ctx.createBufferSource();
-    src.buffer = tempo === 1 ? buffer : slowedBuffer(ctx, buffer, tempo);
+    src.buffer = buffer;
     src.connect(ctx.destination);
-    if (onEnd) src.onended = () => { if (playToken === token) onEnd(); };
+    let isOver = false;
+    src.onended = () => {
+      isOver = true;
+      if (onEnd && playToken === token) onEnd();
+    };
     // Skip most of the clip's 100ms lead cushion — it guards HTMLAudio's
     // swallowed start, which BufferSource playback doesn't suffer from.
-    src.start(0, 0.06 / tempo);
+    src.start(0, 0.06);
     playingSource = src;
+    if (!onTime) return;
+    const startedAt = ctx.currentTime;
+    const tick = () => {
+      if (isOver || playToken !== token) { onTime(null); return; }
+      // outputLatency: So viel später kommt der Ton an, spürbar bei Bluetooth-Kopfhörern
+      onTime(ctx.currentTime - startedAt - (ctx.outputLatency || 0) + 0.06);
+      requestAnimationFrame(tick);
+    };
+    tick();
   }).catch(() => {
     if (playToken === token) onFail();
   });
@@ -2433,28 +2440,40 @@ const conceptChip = id => {
 };
 
 // Eingesprochene Zeile; fehlt der Clip, liest die Stimme des Geräts mit der Stimmhöhe der Figur
-function storyClip(line) {
-  const file = STORY_AUDIO[openStory.id]?.clips[`${line.who || 'biji'}|${line.say || storyText(line.jp)}`];
-  return file ? ` data-clip="geschichten/${file}"` : '';
+const storyLineKey = line => `${line.who || 'biji'}|${line.say || storyText(line.jp)}`;
+const storyClip = key => STORY_AUDIO[openStory.id]?.clips[key];
+// Fassung im eingestellten Tempo: { file, starts }
+function storyRecording(key) {
+  const { file, starts } = storyClip(key)[isStorySlow() ? 'slow' : 'normal'];
+  return { file: `geschichten/${file}`, starts };
 }
-function speakStoryLine({ dataset: { clip, speak, pitch } }, onEnd) {
+function speakStoryLine(button, onEnd) {
+  const { clip, speak, pitch } = button.dataset;
   const tempo = isStorySlow() ? SLOW_TEMPO : 1;
   const speakLive = () => speakViaTTS(speak, { pitch: Number(pitch), tempo, onEnd });
-  if (clip) playClip(clip, { onEnd, onFail: speakLive, tempo });
-  else speakLive();
+  if (!clip) { speakLive(); return; }
+  const { file, starts } = storyRecording(clip);
+  const words = button.closest('.story-bubble').querySelectorAll('.story-spoken');
+  const onTime = seconds => {
+    const current = seconds === null ? -1 : starts.findLastIndex(start => start <= seconds);
+    words.forEach(el => el.classList.toggle('is-now', Number(el.dataset.at) === current));
+  };
+  playClip(file, { onEnd, onFail: speakLive, onTime });
 }
 
 function storyLineHtml(line) {
   const voice = storyVoice(line.who);
+  const key = storyLineKey(line);
+  const clip = storyClip(key);
   const avatar = !line.who ? '' : `<span class="story-avatar" aria-hidden="true">${STORY_GUESTS[line.who]?.head({ face: 'happy' }) ?? headSvg(line.who, { face: 'happy' })}</span>`;
   return `<div class="story-line ${line.who ? `story-line--talk story-line--${line.who}` : 'story-line--tell'}${line.loud ? ' story-line--loud' : ''}">
     ${avatar}
     <div class="story-bubble">
       ${line.who ? `<span class="story-who" lang="ja">${voice.name}</span>` : ''}
-      <p class="story-jp" lang="ja">${storyHtml(line.jp)}</p>
+      <p class="story-jp" lang="ja">${clip ? spokenHtml(line.jp, clip.words) : storyHtml(line.jp)}</p>
       <p class="story-de" hidden>${escHtml(line.de)}</p>
       <div class="story-line-tools">
-        <button type="button" class="story-mini" data-speak="${escHtml(line.say || storyText(line.jp))}" data-pitch="${voice.pitch}"${storyClip(line)} aria-label="Zeile vorlesen">${SPEAKER_ICON}</button>
+        <button type="button" class="story-mini" data-speak="${escHtml(line.say || storyText(line.jp))}" data-pitch="${voice.pitch}"${clip ? ` data-clip="${escHtml(key)}"` : ''} aria-label="Zeile vorlesen">${SPEAKER_ICON}</button>
         <button type="button" class="story-mini" data-translate aria-expanded="false" aria-label="Übersetzung">DE</button>
         ${line.concept ? conceptChip(line.concept) : ''}
       </div>
@@ -2608,7 +2627,7 @@ function startStoryPlayback() {
     if (bottom > window.innerHeight - 20 || lineTop < top) lines[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
     speakStoryLine(lines[i].querySelector('[data-speak]'), () => play(i + 1));
     const next = lines[i + 1]?.querySelector('[data-clip]');   // schon laden, damit keine Pause entsteht
-    if (next) loadClip(next.dataset.clip).catch(() => {});
+    if (next) loadClip(storyRecording(next.dataset.clip).file).catch(() => {});
   };
   play(from);
 }

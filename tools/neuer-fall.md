@@ -102,7 +102,8 @@ wichtige Figur dort einen oder zwei neue Einträge mit `after: 'fall-N'`, neue G
    - *Rollen:* beide sollen auch sagen, ob Biji sich als Held fühlt, Mariko erkennbar die Lösung findet und beides ohne Erklärung komisch ist.
    Alle Fehler beheben und die sinnvollen Verbesserungen übernehmen. Nach Fehlern im Lektorat das korrigierte `text.txt` noch einmal lesen lassen, bis keiner mehr gemeldet wird.
 4. **Vertonung**, wenn der Text feststeht: `uv run tools/story-audio.py fall-N <Ordner außerhalb des Repos>`. Lädt beim ersten Mal rund 5 GB und braucht für einen
-   Fall etwa zehn Minuten, also im Hintergrund starten. Ein Abbruch schadet nicht, fertige Clips bleiben. Abweichende Lesungen mit `say` an der Zeile beheben,
+   Fall etwa 25 Minuten, also im Hintergrund starten. Es spricht jede Zeile normal und langsam ein (für den Knopf „Langsam“) und trägt ein, wann welches
+   Wort beginnt (für die Markierung beim Vorlesen); von Hand ist dafür nichts zu tun. Ein Abbruch schadet nicht, fertige Clips bleiben. Abweichende Lesungen mit `say` an der Zeile beheben,
    allgemeine unter `lesungen`. Danach geänderte Zeilen neu vertonen (gleicher Befehl). Ohne vollständige Vertonung nicht veröffentlichen, sondern den Grund melden.
 5. Schrift: `pip install fonttools brotli`, `python3 tools/subset-font.py --check`. Fehlt etwas, die Quelle laden (Adresse im Kopf des Skripts) und ohne `--check` ausführen.
 6. `sw.js` Cache-Name, `app-version` in `index.html` (Minor), `CHANGELOG.md`, Anzahl der Geschichten in `CLAUDE.md`, Steckbriefe in `data/characters.js`,
