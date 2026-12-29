@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call:   # pages.yml ruft die Prüfungen vor jedem Deployment auf
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test
+
+  browser:
+    name: Browser-Durchlauf
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      # Nur der Treiber; Chrome ist auf dem Runner vorinstalliert. Außerhalb des Repos,
+      # damit kein package.json entsteht.
+      - run: npm install --prefix "$RUNNER_TEMP/pw" --no-audit --no-fund playwright-core@1
+      - run: node tools/smoke.mjs
+        env:
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          BROWSER_CHANNEL: chrome
+
+  cache-name:
+    name: Cache-Name erhöht
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2   # HEAD ist der Merge-Commit, HEAD^1 der Stand von main
+      - run: node tools/check-cache-bump.mjs HEAD^1

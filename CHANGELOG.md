@@ -4,6 +4,68 @@
 
 ---
 
+## [3.39.0] — 2026-12-28
+
+### Neu
+
+- **Selbst ermitteln.** Mehrere Fragen pro Kapitel, immer bevor die Geschichte die Antwort verrät: Aussagen prüfen, kombinieren und Spuren direkt im Bild antippen. Jeder Hinweis landet in der Fallakte. Vor der Auflösung legst du dich auf einen Verdacht fest.
+- **Bijis Notizbuch.** Steckbriefe aller Figuren unter den Geschichten, von Biji persönlich geschrieben. Nach jedem gelesenen Fall kommt etwas dazu.
+
+### Geändert
+
+- **Fall 1 neu geschrieben und neu gezeichnet**, damit alle Figuren zur Serie passen. Er hat jetzt sechs Kapitel und einen neuen Gast und steht wieder auf „Neu“.
+
+---
+
+## [3.38.0] — 2026-12-28
+
+### Neu
+
+- **Eingesprochene Geschichten.** Jede Figur hat eine eigene Stimme von einer japanischen Sprach-KI (Aivis) statt der Stimme des Geräts. Einmal gehörte Zeilen laufen auch offline. Die Sprecher stehen unter jeder Geschichte.
+
+---
+
+## [3.37.0] — 2026-12-28
+
+### Neu
+
+- **Geschichten.** Eigener Bereich in der unteren Leiste. Fall 1 ist ein Krimi mit Biji und Mariko in einem alten Gasthaus, erzählt wie ein Manga mit mehr Text. Unterstrichene Wörter lassen sich antippen, jede Zeile lässt sich übersetzen und vorlesen, und die Grammatik im Satz führt zur passenden Erklärung. Mitten im Fall muss man einen Verdacht äußern, bevor es weitergeht, drei weitere stehen am Ende. Ein Abschnitt erklärt den kulturellen Hintergrund.
+- **Jeden Tag ein Kapitel.** Neue Fälle erscheinen sonntags mit dem Auftakt, von Montag bis Freitag kommt täglich ein Kapitel dazu. Ein Punkt am Tab zeigt, dass eines wartet, und die Geschichte öffnet dann an dieser Stelle. Alle früheren Fälle bleiben in der Liste. Fall 1 ist sofort ganz lesbar.
+- **Geschichten auf der Startseite.** Die aktuelle Geschichte steht dort, wo bisher das Kanji des Tages war, und öffnet beim nächsten ungelesenen Kapitel.
+
+### Behoben
+
+- **Einheitliche Schrift.** Rund 180 Kanji der Lerntexte fehlten in der eingebetteten Schrift und erschienen in einer anderen.
+
+---
+
+## [3.36.0] — 2026-12-27
+
+### Neu
+
+- **Sechs Figuren in der App.** Biji, Mariko, Geenen, Mähner, Braun und Nakayama begleiten das Rundenende, mit ihrem Namen in Kana oder Kanji: Jubel bei fehlerfreier Runde, sonst ein Winken, und eine Tasse, wenn nichts fällig ist. Biji begrüßt beim ersten Start.
+- **Rundenende auf kleinen Bildschirmen und im Querformat** passt ohne Scrollen auf den Bildschirm.
+
+---
+
+## [3.35.0] — 2026-12-26
+
+### Neu
+
+- **Titelbild im Winter.** Dieselbe Szene mit Fuji, See und Pagode, jetzt verschneit.
+- **Kraniche statt Strichvögel.** Drei japanische Kraniche in Pixel-Art fliegen über den Fuji, schlagen mit den Flügeln und gleiten.
+- **Automatische Prüfung (CI).** Jeder Pull Request durchläuft Tests, einen Browser-Durchlauf aller Decks samt Offline-Start und die Prüfung, ob der Cache-Name erhöht wurde. Veröffentlicht wird nur, wenn Tests und Browser-Durchlauf bestehen.
+
+---
+
+## [3.34.0] — 2026-12-26
+
+### Neu
+
+- **„Müssen“ üben: 〜なければなりません.** Beim Durchkonjugieren der Verben gibt es die Form als eigene Kachel. Dazu kommen zehn Lückensätze unter „Sätze“ → „Verben“: erst nur die Endung, später die ganze Form. なければいけません, なくてはなりません, なくてはいけません und ないといけません zählen auch als richtig.
+
+---
+
 ## [3.33.0] — 2026-12-24
 
 ### Neu

@@ -30,6 +30,8 @@ const ONBOARD_KEY = 'n5_onboarded';
 const SENTENCE_TOPIC_KEY = 'n5_sentence_topic';
 const RATING_HINT_KEY = 'n5_rating_hint_seen';
 const AUDIO_OFF_KEY = 'n5_audio_off';
+const STORIES_KEY = 'n5_stories';           // { [id]: { answers: { [Teil]: Auswahl }, isDone, chapters: gesehene Kapitel } }
+const FURIGANA_OFF_KEY = 'n5_furigana_off';
 
 // A new service worker activated while the user was mid-session: reload is
 // deferred until the next home visit so it never interrupts a running round.
@@ -88,7 +90,10 @@ function loadModalPrefs() {
 
 function saveModalPrefs(deck, mode, direction, count, form, drillGroups) {
   const prefs = loadModalPrefs();
-  prefs[deck] = { mode, direction, count, form, drillGroups };
+  const groups = drillGroupsFor(deck);
+  // allForms: wer alle Formen übt, bekommt später ergänzte Formen automatisch dazu.
+  const allForms = !!groups && !!drillGroups && drillGroups.length === groups.length;
+  prefs[deck] = { mode, direction, count, form, drillGroups, allForms };
   localStorage.setItem(MODAL_PREFS_KEY, JSON.stringify(prefs));
 }
 
@@ -185,7 +190,9 @@ function openStartModal(homeDeck) {
   if (groupDefs) {
     const known = groupDefs.map(g => g.id);
     const saved = Array.isArray(prefs.drillGroups) ? prefs.drillGroups.filter(id => known.includes(id)) : [];
-    state.drillGroups = saved.length ? saved : known;
+    // Ältere Einstellungen haben kein allForms und kennen なければなりません noch nicht.
+    const allForms = prefs.allForms ?? known.every(id => id === 'nakereba' || saved.includes(id));
+    state.drillGroups = saved.length && !allForms ? saved : known;
   } else state.drillGroups = null;
 
   document.getElementById('start-modal-title').textContent = DECK_TITLES[homeDeck] || 'Üben';
@@ -342,8 +349,8 @@ function buildRound(deck, size) {
 
 // ===== SCREEN NAVIGATION =====
 // Zurück-Geste und Browser-Zurück gehen eine Ebene hoch, statt die App zu verlassen:
-// Start = 0, Startdialog und Unterseiten = 1, Grammatikthema = 2.
-const screenDepth = name => name === 'home' ? 0 : name === 'concept-detail' ? 2 : 1;
+// Start = 0, Startdialog und Unterseiten = 1, Grammatikthema und Geschichte = 2.
+const screenDepth = name => name === 'home' ? 0 : name === 'concept-detail' || name === 'story' ? 2 : 1;
 
 function syncHistory(depth) {
   const current = history.state?.depth || 0;
@@ -359,25 +366,30 @@ function handlePopState() {
   if (depth >= shown) return;
   if (isModalOpen) { closeStartModal(); return; }
   cancelSpeech();
-  if (depth === 1) leaveConceptDetail();
-  else renderHome();
+  if (depth === 0) renderHome();
+  else if (document.getElementById('screen-story').classList.contains('active')) renderStoriesScreen();
+  else leaveConceptDetail();
 }
 
 function showScreen(name) {
+  stopStoryPlayback();
+  document.getElementById('story-gloss').classList.add('hidden');
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
   document.getElementById(`screen-${name}`).classList.add('active');
   window.scrollTo(0, 0);
   syncHistory(screenDepth(name));
   updateTabbar(name);
+  updateStoryBadge();
   if (name === 'done') document.querySelector('.done-title').focus();
 }
 
-// Bottom nav is visible only on the three top-level destinations.
+// Bottom nav is visible only on the top-level destinations.
 function updateTabbar(name) {
   const bar = document.getElementById('tabbar');
   if (!bar) return;
   const navName =
     name === 'list' ? 'list' :
+    name === 'stories' ? 'stories' :
     (name === 'concepts' || name === 'concept-detail') ? 'concepts' :
     name === 'home' ? 'home' : null;
   bar.classList.toggle('tabbar--hidden', navName === null);
@@ -392,39 +404,28 @@ function renderHome() {
   showScreen('home');
 
   const onboardPanel = document.getElementById('onboard-panel');
-  if (onboardPanel) onboardPanel.classList.toggle('hidden', !!localStorage.getItem(ONBOARD_KEY));
+  if (onboardPanel) {
+    onboardPanel.classList.toggle('hidden', !!localStorage.getItem(ONBOARD_KEY));
+    document.getElementById('onboard-figure').innerHTML = headSvg('biji', { face: 'happy' });
+  }
 
-  renderKotd();
+  renderHomeStory();
 }
 
-// ===== KANJI DES TAGES =====
-// Deterministic daily pick: same kanji all day, next one at local midnight,
-// full rotation through all 170 kanji (~5.6 months) with no storage.
-function kanjiOfTheDay() {
-  const [y, m, d] = todayStr().split('-').map(Number);
-  const days = Math.floor(new Date(y, m - 1, d).getTime() / 86400000);
-  return KANJI[days % KANJI.length];
-}
-
-function renderKotd() {
-  const el = document.getElementById('kotd-card');
-  if (!el) return;
-  const k = kanjiOfTheDay();
-  const reading = k.speak || k.kun[0] || k.on[0] || '';
-  el.innerHTML = `
-    <div class="kotd-char" aria-hidden="true">${k.char}</div>
-    <div class="kotd-main">
-      <div class="kotd-reading">${escHtml(reading)}</div>
-      <div class="kotd-meaning">${escHtml(k.meaning.slice(0, 2).join(', '))}</div>
-    </div>
-    ${speakBtn(kanjiReading(k), 'btn-speak-list')}
-    <span class="kotd-chevron" aria-hidden="true">›</span>`;
-}
-
-// Opens the list screen on the kanji tab with today's kanji expanded.
-function openKotdDetail() {
-  pendingExpandKey = kanjiOfTheDay().id;
-  showListScreen();
+// Die neueste Geschichte, in der ein Kapitel wartet, sonst die neueste überhaupt
+function renderHomeStory() {
+  const progress = loadStoryProgress();
+  const stories = STORIES.filter(s => openChapters(s) > 0).reverse();
+  const story = stories.find(s => hasNewChapter(s, progress[s.id])) || stories[0];
+  const el = document.getElementById('home-story');
+  el.dataset.story = story.id;
+  el.innerHTML = `<span class="story-card-cover" aria-hidden="true">${STORY_COVERS[story.cover]()}</span>
+    <span class="home-story-main">
+      <span class="story-card-meta">${escHtml(story.number)} · ${storyStatus(story, progress[story.id])}</span>
+      <span class="home-story-title" lang="ja">${escHtml(storyText(story.title))}</span>
+      <span class="home-story-de">${escHtml(story.titleDe)}</span>
+    </span>
+    <span class="home-story-chevron" aria-hidden="true">›</span>`;
 }
 
 // ===== ONBOARDING =====
@@ -1327,6 +1328,15 @@ function rateCard(rating) {
 }
 
 // ===== DONE SCREEN =====
+// Eine der Figuren begleitet das Rundenende, nie zweimal hintereinander dieselbe.
+let lastDoneFigure = '';
+function renderDoneFigure(options) {
+  const ids = Object.keys(FIGURES).filter(id => id !== lastDoneFigure && !FIGURES[id].guest);
+  lastDoneFigure = ids[Math.floor(Math.random() * ids.length)];
+  document.getElementById('done-figure').innerHTML =
+    `<div class="figure-tile">${figureSvg(lastDoneFigure, options)}</div><figcaption lang="ja">${FIGURES[lastDoneFigure].name}</figcaption>`;
+}
+
 // Reuses the #screen-done markup to show "nothing due today".
 function renderCaughtUp(deck) {
   state.caughtUp = true;
@@ -1336,6 +1346,7 @@ function renderCaughtUp(deck) {
   const title = document.querySelector('#screen-done .done-title');
   if (title) title.textContent = 'Für heute durch';
   document.getElementById('done-again-btn').textContent = 'Trotzdem üben';
+  renderDoneFigure({ pose: 'hold', hold: 'cup', face: 'proud' });
   showScreen('done');
 }
 
@@ -1345,6 +1356,7 @@ function renderDone() {
   if (doneTitle) doneTitle.textContent = 'Session abgeschlossen';
   document.getElementById('done-again-btn').textContent = 'Nochmal';
   const s = state.stats;
+  renderDoneFigure(s.nochmal ? { pose: 'wave', face: 'happy' } : { pose: 'cheer', face: 'laugh', marks: ['joy'] });
 
   const statsEl = document.getElementById('done-stats');
   statsEl.innerHTML = `
@@ -1513,44 +1525,48 @@ function loadClip(file) {
     .then(buf => ctx.decodeAudioData(buf))
     .then(decoded => { clipBuffers.set(file, decoded); return decoded; });
   clipBuffers.set(file, p);
-  // Decoded PCM is ~100KB/clip; cap the cache so a long browse session
-  // (manual 🔊 across the Liste) can't grow unbounded. Oldest-first eviction.
-  if (clipBuffers.size > 100) clipBuffers.delete(clipBuffers.keys().next().value);
+  // Decoded PCM is ~100KB/clip (story lines ~1MB); cap the cache so a long browse
+  // session (manual 🔊 across the Liste) can't grow unbounded. Oldest-first eviction.
+  if (clipBuffers.size > (file.startsWith('geschichten/') ? 20 : 100)) clipBuffers.delete(clipBuffers.keys().next().value);
   p.catch(() => clipBuffers.delete(file));
   return p;
 }
 
-function speakJapanese(text) {
-  if (typeof AUDIO_MAP !== 'undefined' && AUDIO_MAP[text]) {
-    cancelSpeech();
-    const file = AUDIO_MAP[text];
-    const token = {};
-    playToken = token;
-    loadClip(file).then(buffer => {
-      if (playToken !== token) return; // superseded while fetching/decoding
-      const ctx = getAudioCtx();
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.connect(ctx.destination);
-      // Skip most of the clip's 100ms lead cushion — it guards HTMLAudio's
-      // swallowed start, which BufferSource playback doesn't suffer from.
-      src.start(0, 0.06);
-      playingSource = src;
-    }).catch(() => {
-      if (playToken !== token) return;
-      speakViaTTS(text);
-    });
-    return;
-  }
-  speakViaTTS(text);
+// onEnd nur nach dem natürlichen Ende, onFail, wenn der Clip nicht zu laden ist (offline, noch nie gehört)
+function playClip(file, { onEnd, onFail }) {
+  cancelSpeech();
+  const token = {};
+  playToken = token;
+  loadClip(file).then(buffer => {
+    if (playToken !== token) return; // superseded while fetching/decoding
+    const ctx = getAudioCtx();
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    if (onEnd) src.onended = () => { if (playToken === token) onEnd(); };
+    // Skip most of the clip's 100ms lead cushion — it guards HTMLAudio's
+    // swallowed start, which BufferSource playback doesn't suffer from.
+    src.start(0, 0.06);
+    playingSource = src;
+  }).catch(() => {
+    if (playToken === token) onFail();
+  });
 }
 
-function speakViaTTS(text) {
+function speakJapanese(text) {
+  const file = typeof AUDIO_MAP !== 'undefined' && AUDIO_MAP[text];
+  if (file) playClip(file, { onFail: () => speakViaTTS(text) });
+  else speakViaTTS(text);
+}
+
+function speakViaTTS(text, { pitch = 1, onEnd } = {}) {
   const synth = window.speechSynthesis;
   if (!synth) return;
   const utt = new SpeechSynthesisUtterance(text);
   utt.lang = 'ja-JP';
   utt.rate = 0.9;
+  utt.pitch = pitch;
+  if (onEnd) utt.onend = onEnd;
   // Pin an actual Japanese voice so a non-JP default voice can't mangle the kana.
   if (!jaVoice) pickJaVoice();
   if (jaVoice) utt.voice = jaVoice;
@@ -2075,6 +2091,7 @@ function openConceptDetail(id) {
   cancelSpeech();
   state.conceptsScrollTop = window.scrollY;
   state.isConceptFromSearch = document.getElementById('screen-list').classList.contains('active');
+  state.isConceptFromStory = document.getElementById('screen-story').classList.contains('active');
   showScreen('concept-detail');
   document.getElementById('concept-detail-title').textContent = c.title;
   document.getElementById('concept-detail-content').innerHTML =
@@ -2089,6 +2106,7 @@ function openConceptDetail(id) {
 function leaveConceptDetail() {
   cancelSpeech();
   if (state.isConceptFromSearch) { showScreen('list'); return; }
+  if (state.isConceptFromStory) { showScreen('story'); window.scrollTo(0, state.conceptsScrollTop || 0); return; }
   renderConceptsScreen();
   window.scrollTo(0, state.conceptsScrollTop || 0);
 }
@@ -2131,6 +2149,333 @@ function renderConceptsScreen() {
   document.getElementById('concepts-content').innerHTML = html.join('');
 }
 
+// ===== GESCHICHTEN =====
+// Bildfolge aus data/stories.js: Bild (scenes.js), darunter die Zeilen. Jede Figur hat ihre eigene Stimmhöhe.
+const STORY_VOICES = {
+  biji: { pitch: 1, name: 'ビジー' },
+  mariko: { pitch: 1.3, name: 'マリコ' },
+  geenen: { pitch: 0.6, name: 'ゲーネン' },
+  maehner: { pitch: 0.8, name: 'メーナー' },
+  braun: { pitch: 1.2, name: 'ブラウン' },
+  nakayama: { pitch: 0.75, name: '中山' },
+};
+const storyVoice = who => STORY_VOICES[who || 'biji'] || STORY_GUESTS[who];
+let openStory = null;
+let storyPlayback = null;   // Kennung des laufenden Vorlesens; null = steht
+
+function loadStoryProgress() {
+  try {
+    const all = JSON.parse(localStorage.getItem(STORIES_KEY)) || {};
+    // Neu geschriebene Fälle beginnen von vorn, die alten Antworten passen nicht mehr
+    const isCurrent = id => (all[id].edition || 1) === (STORIES.find(s => s.id === id)?.edition || 1);
+    return Object.fromEntries(Object.entries(all).filter(([id]) => isCurrent(id)));
+  } catch { return {}; }
+}
+function saveStoryProgress(id, changes) {
+  const all = loadStoryProgress();
+  const edition = STORIES.find(s => s.id === id)?.edition;
+  localStorage.setItem(STORIES_KEY, JSON.stringify({ ...all, [id]: { ...all[id], ...changes, edition } }));
+}
+const hasNewChapter = (story, { isDone, chapters = 0 } = {}) => !isDone && openChapters(story) > chapters;
+
+// Punkt am Tab, solange ein freigeschaltetes Kapitel ungelesen ist
+function updateStoryBadge() {
+  const progress = loadStoryProgress();
+  const hasNews = STORIES.some(s => hasNewChapter(s, progress[s.id]));
+  document.getElementById('stories-badge').hidden = !hasNews;
+}
+
+function storyStatus(story, progress = {}) {
+  const { isDone, chapters = 0 } = progress;
+  const total = chapterStarts(story).length;
+  if (isDone) return 'Gelesen';
+  if (!chapters) return 'Neu';
+  if (hasNewChapter(story, progress)) return `Kapitel ${chapters + 1} von ${total} wartet`;
+  return chapters < total ? 'Morgen geht es weiter' : 'Angefangen';
+}
+const storyAnswers = story => loadStoryProgress()[story.id]?.answers || {};
+
+function renderStoriesScreen() {
+  showScreen('stories');
+  cancelSpeech();
+  const progress = loadStoryProgress();
+  document.getElementById('stories-content').innerHTML = STORIES.filter(s => openChapters(s) > 0).reverse().map(s => `<button class="story-card" type="button" data-story="${escHtml(s.id)}">
+      <span class="story-card-cover" aria-hidden="true">${STORY_COVERS[s.cover]()}</span>
+      <span class="story-card-main">
+        <span class="story-card-meta">${escHtml(s.number)} · ${storyStatus(s, progress[s.id])}</span>
+        <span class="story-card-title" lang="ja">${storyHtml(s.title)}</span>
+        <span class="story-card-de">${escHtml(s.titleDe)}</span>
+        <span class="story-card-teaser">${escHtml(s.teaser)}</span>
+      </span>
+    </button>`).join('') + notebookHtml(progress);
+}
+
+// Steckbriefe aus Bijis Sicht (data/characters.js); sie wachsen mit jedem gelesenen Fall
+function notebookHtml(progress) {
+  const cards = knownCharacters(CHARACTERS, id => progress[id]?.isDone).map(({ id, name, role, roleDe, facts, ...drawing }) => {
+    const isPerson = Boolean(FIGURES[id]);
+    return `<details class="profile">
+      <summary>
+        <span class="story-avatar" aria-hidden="true">${isPerson ? headSvg(id, { face: drawing.face }) : STORY_GUESTS[id].head()}</span>
+        <span class="profile-name"><b lang="ja">${storyHtml(name)}</b><span lang="ja">${storyHtml(role)}</span><small>${escHtml(roleDe)}</small></span>
+      </summary>
+      <div class="profile-body">
+        <div class="figure-tile">${isPerson ? figureSvg(id, { ...drawing, indoors: true }) : catSvg('left')}</div>
+        <ul>${facts.map(f => `<li><span lang="ja">${storyHtml(f.jp)}</span><small>${escHtml(f.de)}</small></li>`).join('')}</ul>
+      </div>
+    </details>`;
+  }).join('');
+  return `<section class="notebook">
+    <h3>Bijis Notizbuch</h3>
+    <p>Wer ist wer? Nach jedem gelesenen Fall schreibt Biji etwas dazu. Ob alles stimmt, ist eine andere Frage.</p>
+    ${cards}
+  </section>`;
+}
+
+function showStory(id) {
+  openStory = STORIES.find(s => s.id === id);
+  if (!openStory) return;
+  document.getElementById('story-number').textContent = openStory.number;
+  const { chapters = 0, isDone } = loadStoryProgress()[id] || {};
+  renderStoryContent();
+  showScreen('story');
+  // Wer weiterliest, landet beim ersten neuen Kapitel, sonst bei der offenen Frage
+  if (!chapters || isDone) return;
+  const chapter = document.querySelectorAll('#story-content .story-chapter')[chapters];
+  if (chapter) chapter.scrollIntoView();
+  else document.querySelector('.story-quiz:has(.story-option:enabled)')?.scrollIntoView({ block: 'center' });
+}
+
+const SPEAKER_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg>';
+
+const conceptChip = id => {
+  const c = CONCEPTS.find(x => x.id === id);
+  return c ? `<button type="button" class="story-concept" data-concept="${escHtml(id)}" aria-label="Grammatik erklären: ${escHtml(c.title)}">${escHtml(c.title)}</button>` : '';
+};
+
+// Eingesprochene Zeile; fehlt der Clip, liest die Stimme des Geräts mit der Stimmhöhe der Figur
+function storyClip(line) {
+  const file = STORY_AUDIO[openStory.id]?.clips[`${line.who || 'biji'}|${line.say || storyText(line.jp)}`];
+  return file ? ` data-clip="geschichten/${file}"` : '';
+}
+function speakStoryLine({ dataset: { clip, speak, pitch } }, onEnd) {
+  const speakLive = () => speakViaTTS(speak, { pitch: Number(pitch), onEnd });
+  if (clip) playClip(clip, { onEnd, onFail: speakLive });
+  else speakLive();
+}
+
+function storyLineHtml(line) {
+  const voice = storyVoice(line.who);
+  const avatar = !line.who ? '' : `<span class="story-avatar" aria-hidden="true">${STORY_GUESTS[line.who]?.head({ face: 'happy' }) ?? headSvg(line.who, { face: 'happy' })}</span>`;
+  return `<div class="story-line ${line.who ? `story-line--talk story-line--${line.who}` : 'story-line--tell'}${line.loud ? ' story-line--loud' : ''}">
+    ${avatar}
+    <div class="story-bubble">
+      ${line.who ? `<span class="story-who" lang="ja">${voice.name}</span>` : ''}
+      <p class="story-jp" lang="ja">${storyHtml(line.jp)}</p>
+      <p class="story-de" hidden>${escHtml(line.de)}</p>
+      <div class="story-line-tools">
+        <button type="button" class="story-mini" data-speak="${escHtml(line.say || storyText(line.jp))}" data-pitch="${voice.pitch}"${storyClip(line)} aria-label="Zeile vorlesen">${SPEAKER_ICON}</button>
+        <button type="button" class="story-mini" data-translate aria-expanded="false" aria-label="Übersetzung">DE</button>
+        ${line.concept ? conceptChip(line.concept) : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+const clueHtml = ({ jp, de }) => `<span lang="ja">${storyHtml(jp)}</span><span class="story-clue-de">${escHtml(de)}</span>`;
+
+function storyQuizHtml(quiz, index, answers) {
+  const answer = answers[index];
+  const isAnswered = answer !== undefined;
+  const options = quiz.options.map((o, i) => {
+    const mark = !isAnswered ? '' : quiz.isGuess ? (i === answer ? ' is-chosen' : '') : o.isRight ? ' is-right' : i === answer ? ' is-wrong' : '';
+    if (quiz.scene) {
+      const [x, y, radius] = o.spot;
+      const at = `left:${(x - radius) / SCENE_WIDTH * 100}%;top:${(y - radius) / SCENE_HEIGHT * 100}%;width:${radius * 200 / SCENE_WIDTH}%`;
+      return `<button type="button" class="story-option story-spot${mark}" style="${at}" data-quiz="${index}" data-option="${i}" aria-label="${escHtml(storyText(o.jp))}"${isAnswered ? ' disabled' : ''}></button>`;
+    }
+    return `<button type="button" class="story-option${mark}" lang="ja" data-quiz="${index}" data-option="${i}"${isAnswered ? ' disabled' : ''}>${storyHtml(o.jp)}</button>`;
+  }).join('');
+  const result = !isAnswered ? '' : quiz.isGuess ? '<div class="story-result" role="status"><strong>Notiert.</strong> Mal sehen, ob du recht behältst.</div>' : `<div class="story-result" role="status">
+    <strong>${quiz.options[answer].isRight ? 'Richtig.' : 'Nicht ganz.'}</strong> ${escHtml(quiz.explanation)}
+    ${quiz.clue ? `<div class="story-clue"><small>Für die Fallakte</small>${clueHtml(quiz.clue)}</div>` : ''}
+    ${quiz.concept ? `<div class="story-line-tools">${conceptChip(quiz.concept)}</div>` : ''}
+  </div>`;
+  return `<section class="story-quiz" id="story-quiz-${index}">
+    <div class="story-quiz-label">${escHtml(quiz.label)}</div>
+    <p class="story-quiz-question" lang="ja">${storyHtml(quiz.question)}</p>
+    <p class="story-quiz-de">${escHtml(quiz.questionDe)}</p>
+    ${quiz.isGuess ? `<div class="story-file"><b>Deine Fallakte</b><ol>${storyClues(openStory, answers, index).map(c => `<li>${clueHtml(c)}</li>`).join('')}</ol></div>` : ''}
+    ${quiz.scene ? `<div class="story-picture story-search">${sceneSvg(quiz)}${options}</div>${isAnswered ? '' : '<p class="story-search-miss" role="status"></p>'}` : `<div class="story-options">${options}</div>`}
+    ${result}
+  </section>`;
+}
+
+const storyVerdictHtml = ({ jp, verdict, isRight }) => `<section class="story-quiz story-verdict">
+    <div class="story-quiz-label">Dein Verdacht</div>
+    <p class="story-quiz-question" lang="ja">„${storyHtml(jp)}“</p>
+    <div class="story-result"><strong>${isRight ? 'Fall gelöst.' : 'Falsche Fährte.'}</strong> ${escHtml(verdict)}</div>
+  </section>`;
+
+function storyPartHtml(part, index, answers) {
+  if (part.heading) return `<h3 class="story-chapter"><span lang="ja">${storyHtml(part.heading)}</span><small>${escHtml(part.de)}</small></h3>`;
+  if (part.quiz) return storyQuizHtml(part.quiz, index, answers);
+  if (part.verdict) return storyVerdictHtml(storyGuess(openStory, answers, part.verdict));
+  return `<section class="story-panel">${part.scene ? `<div class="story-picture">${sceneSvg(part)}</div>` : ''}${part.lines.map(storyLineHtml).join('')}</section>`;
+}
+
+const detectiveRank = share => (share >= 0.9 ? 'Mariko nickt dir zu.' : share >= 0.6 ? 'Gute Spürnase. Mariko hebt eine Augenbraue.' : 'Biji ist sehr zufrieden mit dir. Mariko eher nicht.');
+
+function storyEndHtml(story, answers) {
+  const { right, total } = storyScore(story, answers);
+  const words = storyWords(story).map(w => `<li><span lang="ja"><b>${escHtml(w.word)}</b>${w.kana === w.word ? '' : ` ${escHtml(w.kana)}`}</span><span>${escHtml(w.meaning)}</span></li>`).join('');
+  return `<div class="story-end">
+    <div class="story-end-mark" lang="ja">おわり</div>
+    <p class="story-end-score">${right} von ${total} Fragen richtig<br>${detectiveRank(right / total)}</p>
+    <h3>Was dahintersteckt</h3>
+    ${story.notes.map(n => `<div class="story-note"><b lang="ja">${storyHtml(n.jp)}</b><p>${escHtml(n.de)}</p></div>`).join('')}
+    <details class="story-words"><summary>Wörter der Geschichte</summary><ul>${words}</ul></details>
+    <button type="button" class="done-btn done-btn--primary" id="story-home-btn">Zu den Geschichten</button>
+    <button type="button" class="done-btn" id="story-restart-btn">Noch einmal von vorn</button>
+  </div>`;
+}
+
+// Was unter den sichtbaren Teilen steht: nichts bei offener Frage, sonst das Ende oder der Hinweis auf morgen
+function storyFooterHtml(story, answers) {
+  const count = visibleParts(story, answers);
+  if (story.parts.slice(0, count).some((p, i) => p.quiz && answers[i] === undefined)) return '';
+  if (count === story.parts.length) return storyEndHtml(story, answers);
+  return `<div class="story-next">
+    <div class="story-end-mark" lang="ja">つづく</div>
+    <p>Kapitel ${openChapters(story) + 1} von ${chapterStarts(story).length} erscheint morgen.</p>
+  </div>`;
+}
+
+function markChaptersSeen(story, answers) {
+  const count = visibleParts(story, answers);
+  saveStoryProgress(story.id, { chapters: chapterStarts(story).filter(i => i < count).length });
+}
+
+function renderStoryContent() {
+  const answers = storyAnswers(openStory);
+  const count = visibleParts(openStory, answers);
+  const el = document.getElementById('story-content');
+  el.classList.toggle('no-furigana', localStorage.getItem(FURIGANA_OFF_KEY) === '1');
+  el.innerHTML = `<div class="story-title"><h1 lang="ja">${storyHtml(openStory.title)}</h1><p>${escHtml(openStory.titleDe)}</p></div>
+    ${openStory.parts.slice(0, count).map((p, i) => storyPartHtml(p, i, answers)).join('')}
+    ${storyFooterHtml(openStory, answers)}`;
+  const credits = STORY_AUDIO[openStory.id]?.credits;
+  document.getElementById('story-credits').textContent = credits ? `Stimmen: ${credits.join(', ')}` : '';
+  markChaptersSeen(openStory, answers);
+  const furigana = document.getElementById('story-furigana-btn');
+  furigana.setAttribute('aria-pressed', String(!el.classList.contains('no-furigana')));
+}
+
+// Neue Teile kommen unten dazu; was schon gelesen ist, bleibt samt aufgeklappter Übersetzungen stehen.
+function answerStoryQuiz(index, option) {
+  const answers = { ...storyAnswers(openStory), [index]: option };
+  if (Object.hasOwn(storyAnswers(openStory), index)) return;
+  // Wer noch einmal von vorn liest, hat den Fall trotzdem schon gelesen
+  const isDone = loadStoryProgress()[openStory.id]?.isDone || openStory.parts.every((p, i) => !p.quiz || answers[i] !== undefined);
+  saveStoryProgress(openStory.id, { answers, isDone });
+  const count = visibleParts(openStory, answers);
+  const html = openStory.parts.slice(index + 1, count).map((p, i) => storyPartHtml(p, index + 1 + i, answers)).join('');
+  document.getElementById(`story-quiz-${index}`).outerHTML = storyQuizHtml(openStory.parts[index].quiz, index, answers) + html + storyFooterHtml(openStory, answers);
+  markChaptersSeen(openStory, answers);
+}
+
+function showStoryGloss(button) {
+  const { word, kana, meaning } = button.dataset;
+  const el = document.getElementById('story-gloss');
+  el.innerHTML = `<div class="story-gloss-text"><b lang="ja">${escHtml(word)}</b>${kana === word ? '' : ` <span lang="ja">${escHtml(kana)}</span>`}<div>${escHtml(meaning)}</div></div>
+    <button type="button" class="story-mini" data-speak="${escHtml(kana)}" aria-label="Aussprache anhören">${SPEAKER_ICON}</button><button type="button" class="story-mini" id="story-gloss-close" aria-label="Schließen">×</button>`;
+  el.classList.remove('hidden');
+}
+
+// ===== Vorlesen am Stück =====
+function stopStoryPlayback() {
+  if (!storyPlayback) return;
+  storyPlayback = null;
+  cancelSpeech();
+  document.querySelectorAll('.story-line.is-spoken').forEach(el => el.classList.remove('is-spoken'));
+  document.getElementById('story-play-btn').textContent = '▶ Vorlesen';
+}
+
+// Beginnt bei der obersten Zeile, die gerade zu sehen ist, und läuft bis zur nächsten Frage
+function startStoryPlayback() {
+  const top = document.querySelector('.story-header').getBoundingClientRect().bottom;
+  const lines = [...document.querySelectorAll('#story-content .story-line')];
+  const from = lines.findIndex(l => l.getBoundingClientRect().top >= top - 4);
+  if (from < 0) return;
+  const run = storyPlayback = {};
+  document.getElementById('story-play-btn').textContent = '■ Stopp';
+  const play = i => {
+    if (storyPlayback !== run) return;
+    lines[i - 1]?.classList.remove('is-spoken');
+    const isPanelEnd = i > from && !lines[i - 1].nextElementSibling;
+    if (!lines[i] || (isPanelEnd && lines[i - 1].closest('.story-panel').nextElementSibling?.matches('.story-quiz:not(.story-verdict)'))) { stopStoryPlayback(); return; }
+    lines[i].classList.add('is-spoken');
+    const { bottom, top: lineTop } = lines[i].getBoundingClientRect();
+    if (bottom > window.innerHeight - 20 || lineTop < top) lines[i].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    speakStoryLine(lines[i].querySelector('[data-speak]'), () => play(i + 1));
+    const next = lines[i + 1]?.querySelector('[data-clip]');   // schon laden, damit keine Pause entsteht
+    if (next) loadClip(next.dataset.clip).catch(() => {});
+  };
+  play(from);
+}
+
+function initStoryEvents() {
+  // Die App bleibt oft über Nacht offen: neues Kapitel beim Zurückkehren zeigen
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    if (document.querySelector('#screen-story.active .story-next')) renderStoryContent();
+    if (document.querySelector('#screen-stories.active')) renderStoriesScreen();
+    renderHomeStory();
+    updateStoryBadge();
+  });
+  document.getElementById('stories-back-btn').addEventListener('click', renderHome);
+  document.getElementById('story-back-btn').addEventListener('click', renderStoriesScreen);
+  document.getElementById('home-story').addEventListener('click', e => showStory(e.currentTarget.dataset.story));
+  document.getElementById('stories-content').addEventListener('click', e => {
+    const card = e.target.closest('[data-story]');
+    if (card) showStory(card.dataset.story);
+  });
+  const playBtn = document.getElementById('story-play-btn');
+  playBtn.hidden = !window.speechSynthesis && !window.AudioContext;
+  playBtn.addEventListener('click', () => (storyPlayback ? stopStoryPlayback() : startStoryPlayback()));
+  document.getElementById('story-furigana-btn').addEventListener('click', e => {
+    const isOff = document.getElementById('story-content').classList.toggle('no-furigana');
+    localStorage.setItem(FURIGANA_OFF_KEY, isOff ? '1' : '0');
+    e.currentTarget.setAttribute('aria-pressed', String(!isOff));
+  });
+  document.getElementById('story-gloss').addEventListener('click', e => {
+    if (e.target.closest('#story-gloss-close')) document.getElementById('story-gloss').classList.add('hidden');
+  });
+  document.getElementById('story-content').addEventListener('click', e => {
+    const option = e.target.closest('[data-option]');
+    if (option) { answerStoryQuiz(Number(option.dataset.quiz), Number(option.dataset.option)); return; }
+    const search = e.target.closest('.story-search');   // daneben getippt kostet nichts
+    if (search?.nextElementSibling?.matches('.story-search-miss')) { search.nextElementSibling.textContent = 'Hier ist nichts Auffälliges. Such weiter.'; return; }
+    const word = e.target.closest('.story-word');
+    if (word) { showStoryGloss(word); return; }
+    const concept = e.target.closest('[data-concept]');
+    if (concept) { openConceptDetail(concept.dataset.concept); return; }
+    const translate = e.target.closest('[data-translate]');
+    if (translate) {
+      const de = translate.closest('.story-bubble').querySelector('.story-de');
+      de.hidden = !de.hidden;
+      translate.setAttribute('aria-expanded', String(!de.hidden));
+      return;
+    }
+    if (e.target.closest('#story-home-btn')) renderStoriesScreen();
+    if (e.target.closest('#story-restart-btn')) {
+      saveStoryProgress(openStory.id, { answers: {}, isDone: true });
+      renderStoryContent();
+      window.scrollTo(0, 0);
+    }
+  });
+}
+
 // ===== EVENTS =====
 function initEvents() {
   // Delegated audio: capture phase so tapping a 🔊 button doesn't also flip the
@@ -2139,7 +2484,9 @@ function initEvents() {
     const el = e.target.closest('[data-speak]');
     if (!el) return;
     e.stopPropagation();
-    speakJapanese(el.dataset.speak);
+    stopStoryPlayback();
+    if (el.dataset.pitch) speakStoryLine(el);
+    else speakJapanese(el.dataset.speak);
   }, true);
 
   document.addEventListener('keydown', e => {
@@ -2152,17 +2499,6 @@ function initEvents() {
   document.querySelectorAll('.deck-card').forEach(card => {
     card.addEventListener('click', () => openStartModal(card.dataset.deck));
   });
-
-  // Kanji des Tages → list detail. The delegated data-speak listener above runs
-  // in capture phase and stops propagation, so the 🔊 inside never triggers this.
-  const kotdEl = document.getElementById('kotd-card');
-  if (kotdEl) {
-    kotdEl.addEventListener('click', openKotdDetail);
-    kotdEl.addEventListener('keydown', e => {
-      if (e.target !== kotdEl) return; // Enter on the inner 🔊 must only speak
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openKotdDetail(); }
-    });
-  }
 
   // Audio toggle in the session topbar: mutes only the auto-speak on flip.
   const audioBtn = document.getElementById('audio-toggle');
@@ -2289,6 +2625,7 @@ function initEvents() {
     tab.addEventListener('click', () => {
       switch (tab.dataset.nav) {
         case 'home':     renderHome(); break;
+        case 'stories':  renderStoriesScreen(); break;
         case 'list':     showListScreen(); break;
         case 'concepts': renderConceptsScreen(); break;
       }
@@ -2299,6 +2636,7 @@ function initEvents() {
     renderHome();
   });
   document.getElementById('concept-detail-back-btn').addEventListener('click', leaveConceptDetail);
+  initStoryEvents();
   window.addEventListener('popstate', handlePopState);
 
   // List back button
@@ -2417,6 +2755,7 @@ function initEvents() {
 
 // ===== INIT =====
 function init() {
+  history.scrollRestoration = 'manual';   // showScreen setzt die Position selbst
   initEvents();
   initSpeech();
   // Warm the TTS engine on the first user gesture (autoplay policy requires one).

@@ -5,6 +5,12 @@
 // (drill.js) — die Lücken haben dasselbe Feldformat wie die Drill-Felder.
 // Loaded as a plain <script> (browser globals) and imported in compare.test.mjs (Node).
 
+// <script src="drill.js"> muss in index.html VOR compare.js stehen.
+const compareMustEndings = (typeof module !== 'undefined' && module.exports)
+  ? require('./drill.js').DRILL_MUST_ENDINGS
+  : DRILL_MUST_ENDINGS;
+
+// endings: gleichwertige Endungen, die in {{Stamm^Endung}}-Lücken auch als richtig zählen.
 const COMPARE_PATTERNS = {
   yori:    { label: 'より / のほうが', hint: 'より steht beim Vergleichsmaßstab („als B“), のほうが beim Favoriten.' },
   ichiban: { label: '一番',           hint: '〜の中で grenzt die Gruppe ein, 一番 steht direkt vor dem Adjektiv.' },
@@ -20,6 +26,7 @@ const COMPARE_PATTERNS = {
   teiru:   { label: '〜ています', hint: 'Gerade dabei oder Dauerzustand: て-Form + います (住んでいます, 働いています).', form: 'Verbform' },
   temoii:  { label: '〜てもいい / 〜てはいけません', hint: 'Erlaubnis: て-Form + もいいです. Verbot: て-Form + はいけません.', form: 'Verbform' },
   naide:   { label: '〜ないでください', hint: 'Bitte nicht: ない-Form + でください.', form: 'Verbform' },
+  nakereba: { label: '〜なければなりません', hint: 'Müssen: ない-Form, ない → なければなりません (飲まない → 飲まなければなりません). Gleichbedeutend: なければいけません, なくてはいけません, ないといけません.', form: 'Verbform', endings: compareMustEndings },
   kleidung: { label: '着る / はく / かぶる / かける', hint: 'Oberkörper (シャツ, セーター, コート): 着る. Hose, Rock, Schuhe, Socken: はく. Hut, Mütze: かぶる. Brille: かける. Ausziehen: 脱ぐ.', form: 'Kleidungsstück' },
 };
 
@@ -59,10 +66,12 @@ function compareCard(entry, stage) {
       const rp = readingParts[i];
       if (p.stem !== undefined) {
         const word = stage < 2 ? p.ending : p.answers[0];
+        const endings = (COMPARE_PATTERNS[entry.pattern].endings || []).filter(e => e !== p.ending);
         gaps.push({
           key: `g${gaps.length}`, kind: stage < 2 ? 'ending' : 'adj',
           label: stage < 2 ? p.ending : '〜' + p.ending,
-          word, reading: stage < 2 ? rp.ending : rp.answers[0], variants: [],
+          word, reading: stage < 2 ? rp.ending : rp.answers[0],
+          variants: endings.map(e => stage < 2 ? { word: e, reading: e } : { word: p.stem + e, reading: rp.stem + e }),
         });
         return stage < 2 ? [{ text: p.stem }, { gap: gaps.length - 1 }] : [{ gap: gaps.length - 1 }];
       }
