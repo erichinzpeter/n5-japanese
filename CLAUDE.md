@@ -14,7 +14,7 @@ git push origin main     # deployed automatisch via GitHub Pages, sofern die CI 
 
 - `app.js`       — gesamte App-Logik (~1700 Zeilen, keine Abhängigkeiten)
 - `style.css`    — alle Styles; CSS-Variablen stehen ganz oben (~2600 Zeilen)
-- `index.html`   — 8 Screens (home, session, done, list, stories, story, concepts, concept-detail); kein Templating
+- `index.html`   — 9 Screens (home, session, done, list, stories, story, concepts, concept-detail, verbforms); kein Templating
 - `sw.js`        — Service Worker für PWA-Offline; Cache-Name bei Änderungen bumpen
 - `manifest.json`— PWA-Metadaten (Name, Icons, Theme-Color)
 - `pos.js`       — posCategory: pos-String → Deck-Kategorie (pure module, `node --test`)
@@ -22,6 +22,9 @@ git push origin main     # deployed automatisch via GitHub Pages, sofern die CI 
 - `srs.js`       — Spaced-Repetition-Logik (pure module, `node --test`)
 - `cloze.js`     — Lückensatz für die Wiedervorlage nach einem Fehler (pure module, `node --test`)
 - `drill.js`     — Durchkonjugieren: Felder pro Verb/Adjektiv + Antwortprüfung (pure module, `node --test`)
+- `practice.js`  — Durchkonjugieren mit Situation: Formen auswählen, Lückensatz und Auflösung (pure module, `node --test`)
+- `data/verbforms.js` — `const VERB_FORMS` (13 Einträge: was jede Verbform ausdrückt)
+- `data/situations.js` — `const SITUATIONS` (119 Einträge)
 - `compare.js`   — Tipp-Decks Vergleiche + Adjektive im Satz + Verben im Satz: Lücken und Stufen (pure module, `node --test`)
 - `dictionary-search.js` — Suche und Reihenfolge im Nachschlage-Wörterbuch (pure module, `node --test`)
 - `data/dictionary.js` — `const DICTIONARY` (rund 21.700 Einträge aus JMdict, generiert von `tools/build-dictionary.py`; nur Liste/Suche, nie in Übungen; Quellenangabe CC BY-SA 4.0 muss sichtbar bleiben)

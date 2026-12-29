@@ -4,6 +4,20 @@
 
 ---
 
+## [3.40.0] — 2026-12-29
+
+### Neu
+
+- **Gruppe selbst erkennen.** Beim Durchkonjugieren der Verben bestimmst du zuerst die Gruppe. Danach steht da, woran man sie erkennt. Jede Gruppe hat ihre eigene Lernkurve: Was sitzt, wird seltener gefragt.
+- **Durchkonjugieren mit Situation.** Höchstens drei Formen pro Verb, jede zu einer Alltagssituation mit Lückensatz („Sag deiner Kollegin, dass du gestern nichts getrunken hast“). Die Auflösung zeigt Bildungsweg, Bedeutung, Gegenüber und den ganzen Satz. Die Tabelle mit allen Formen gibt es weiter unter „Alle Formen“.
+- **Alle Verbformen zum Nachschlagen.** Was jede Form ausdrückt und wie sie gebildet wird, für jedes Verb des Decks oder für alle drei Gruppen nebeneinander. Zu finden unter „Grammatik“, bei jedem Verb in der Liste und nach dem Prüfen einer Karte.
+
+### Geändert
+
+- **Vorgegeben ist die Wörterbuchform** statt der ます-Form, denn an ihr erkennt man die Gruppe. Die ます-Form bildest du jetzt selbst. Der bisherige Lernstand bleibt.
+
+---
+
 ## [3.39.0] — 2026-12-28
 
 ### Neu

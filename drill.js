@@ -163,7 +163,7 @@ function drillVerb(c, byLabel, item) {
       f('masendeshita', 'Verg.-Verneinung', 'höflich', drillSwap(masu, 'ます', 'ませんでした')),
       f('te',           'て-Form',          null,      byLabel('て-Form')),
       byLabel('ています-Form') && f('teimasu', 'ています-Form', null, byLabel('ています-Form')),
-      f('tai',          'たい-Form',        null,      drillSwap(masu, 'ます', 'たい')),
+      f('tai',          'たい-Form',        null,      drillSwap(masu, 'ます', 'たい'), [drillSwap(masu, 'ます', 'たいです')]),
       f('mashou',       'ましょう-Form',    null,      drillSwap(masu, 'ます', 'ましょう')),
       ctx.reading !== 'ある' && f('nakereba', 'müssen (höflich)', null, must, mustVariants),
     ].filter(Boolean),   // ある und いる haben keine ています-Form, ある auch kein „müssen“

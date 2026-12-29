@@ -323,3 +323,8 @@ test('jedes Feld hat eine Regel und jedes Ergebnis eine Gruppen-Erklärung', () 
     }
   }
 });
+
+test('たい-Form zählt auch höflich mit です', () => {
+  assert.ok(drill.checkDrillAnswer('買いたい', field(KAU, 'tai')));
+  assert.ok(drill.checkDrillAnswer('かいたいです', field(KAU, 'tai')));
+});
