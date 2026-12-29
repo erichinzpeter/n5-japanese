@@ -5,6 +5,7 @@
 //        say = Text fürs Vorlesen, wenn die Stimme ein Kanji sonst falsch läse, loud = Schrei
 // Bild:  scene, cast, sound = Geräusch im Bild (soundAt: [x, y])
 // quiz:  label, question, options (genau eine isRight), explanation, concept, clue = Eintrag in die Fallakte
+//        picture = Schauplatz eines früheren Bildes, das über den Antworten noch einmal erscheint; Pflicht, wenn die Frage auf ein Bild verweist
 //        scene + spot: [x, y, Radius] je Antwort = Spurensuche: getippt wird ins Bild
 //        id + isGuess = eigener Verdacht, nicht gewertet; { verdict: id } löst ihn später auf (Antwort: verdict)
 // start: 'JJJJ-MM-TT' = an diesem Tag erscheint Kapitel 1, danach täglich eins; ohne start ist alles offen
@@ -134,6 +135,7 @@ const STORIES = [
           label: 'Spurensuche',
           question: '[絵|え]を[見|み]てください。げんかんに、くつは{[何足|なんぞく]|wie viele Paar}ありますか。',
           questionDe: 'Sieh dir das Bild an: Wie viele Paar Schuhe stehen im Eingang?',
+          picture: 'entrance',
           options: [
             { jp: '[三足|さんぞく]あります。' },
             { jp: '[四足|よんそく]あります。', isRight: true },
@@ -333,6 +335,7 @@ const STORIES = [
           label: 'Spurensuche',
           question: 'だれかが、トイレのスリッパで[歩|ある]きました。どこへ[行|い]きましたか。',
           questionDe: 'Jemand ist mit den Toilettenpantoffeln gelaufen. Wohin? Schau dir das Bild genau an.',
+          picture: 'corridor',
           options: [
             { jp: '[温泉|おんせん]へ[行|い]きました。', isRight: true },
             { jp: 'トイレへ[行|い]きました。' },

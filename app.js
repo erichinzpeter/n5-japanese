@@ -33,6 +33,8 @@ const RATING_HINT_KEY = 'n5_rating_hint_seen';
 const AUDIO_OFF_KEY = 'n5_audio_off';
 const STORIES_KEY = 'n5_stories';           // { [id]: { answers: { [Teil]: Auswahl }, isDone, chapters: gesehene Kapitel } }
 const FURIGANA_OFF_KEY = 'n5_furigana_off';
+const STORY_SLOW_KEY = 'n5_story_slow';
+const SLOW_TEMPO = 0.75;
 
 // A new service worker activated while the user was mid-session: reload is
 // deferred until the next home visit so it never interrupts a running round.
@@ -1637,8 +1639,15 @@ function loadClip(file) {
   return p;
 }
 
+function slowedBuffer(ctx, buffer, tempo) {
+  const samples = stretchSpeech(buffer.getChannelData(0), buffer.sampleRate, tempo);   // alle Clips sind mono
+  const slowed = ctx.createBuffer(1, samples.length, buffer.sampleRate);
+  slowed.copyToChannel(samples, 0);
+  return slowed;
+}
+
 // onEnd nur nach dem natürlichen Ende, onFail, wenn der Clip nicht zu laden ist (offline, noch nie gehört)
-function playClip(file, { onEnd, onFail }) {
+function playClip(file, { onEnd, onFail, tempo = 1 }) {
   cancelSpeech();
   const token = {};
   playToken = token;
@@ -1646,12 +1655,12 @@ function playClip(file, { onEnd, onFail }) {
     if (playToken !== token) return; // superseded while fetching/decoding
     const ctx = getAudioCtx();
     const src = ctx.createBufferSource();
-    src.buffer = buffer;
+    src.buffer = tempo === 1 ? buffer : slowedBuffer(ctx, buffer, tempo);
     src.connect(ctx.destination);
     if (onEnd) src.onended = () => { if (playToken === token) onEnd(); };
     // Skip most of the clip's 100ms lead cushion — it guards HTMLAudio's
     // swallowed start, which BufferSource playback doesn't suffer from.
-    src.start(0, 0.06);
+    src.start(0, 0.06 / tempo);
     playingSource = src;
   }).catch(() => {
     if (playToken === token) onFail();
@@ -1664,12 +1673,12 @@ function speakJapanese(text) {
   else speakViaTTS(text);
 }
 
-function speakViaTTS(text, { pitch = 1, onEnd } = {}) {
+function speakViaTTS(text, { pitch = 1, tempo = 1, onEnd } = {}) {
   const synth = window.speechSynthesis;
   if (!synth) return;
   const utt = new SpeechSynthesisUtterance(text);
   utt.lang = 'ja-JP';
-  utt.rate = 0.9;
+  utt.rate = 0.9 * tempo;
   utt.pitch = pitch;
   if (onEnd) utt.onend = onEnd;
   // Pin an actual Japanese voice so a non-JP default voice can't mangle the kana.
@@ -2328,6 +2337,7 @@ const STORY_VOICES = {
   braun: { pitch: 1.2, name: 'ブラウン' },
   nakayama: { pitch: 0.75, name: '中山' },
 };
+const isStorySlow = () => localStorage.getItem(STORY_SLOW_KEY) === '1';
 const storyVoice = who => STORY_VOICES[who || 'biji'] || STORY_GUESTS[who];
 let openStory = null;
 let storyPlayback = null;   // Kennung des laufenden Vorlesens; null = steht
@@ -2428,8 +2438,9 @@ function storyClip(line) {
   return file ? ` data-clip="geschichten/${file}"` : '';
 }
 function speakStoryLine({ dataset: { clip, speak, pitch } }, onEnd) {
-  const speakLive = () => speakViaTTS(speak, { pitch: Number(pitch), onEnd });
-  if (clip) playClip(clip, { onEnd, onFail: speakLive });
+  const tempo = isStorySlow() ? SLOW_TEMPO : 1;
+  const speakLive = () => speakViaTTS(speak, { pitch: Number(pitch), tempo, onEnd });
+  if (clip) playClip(clip, { onEnd, onFail: speakLive, tempo });
   else speakLive();
 }
 
@@ -2456,6 +2467,7 @@ const clueHtml = ({ jp, de }) => `<span lang="ja">${storyHtml(jp)}</span><span c
 function storyQuizHtml(quiz, index, answers) {
   const answer = answers[index];
   const isAnswered = answer !== undefined;
+  const shown = quiz.picture && openStory.parts.slice(0, index).findLast(p => p.scene === quiz.picture);
   const options = quiz.options.map((o, i) => {
     const mark = !isAnswered ? '' : quiz.isGuess ? (i === answer ? ' is-chosen' : '') : o.isRight ? ' is-right' : i === answer ? ' is-wrong' : '';
     if (quiz.scene) {
@@ -2474,6 +2486,7 @@ function storyQuizHtml(quiz, index, answers) {
     <div class="story-quiz-label">${escHtml(quiz.label)}</div>
     <p class="story-quiz-question" lang="ja">${storyHtml(quiz.question)}</p>
     <p class="story-quiz-de">${escHtml(quiz.questionDe)}</p>
+    ${shown ? `<div class="story-picture story-reminder">${sceneSvg(shown)}</div>` : ''}
     ${quiz.isGuess ? `<div class="story-file"><b>Deine Fallakte</b><ol>${storyClues(openStory, answers, index).map(c => `<li>${clueHtml(c)}</li>`).join('')}</ol></div>` : ''}
     ${quiz.scene ? `<div class="story-picture story-search">${sceneSvg(quiz)}${options}</div>${isAnswered ? '' : '<p class="story-search-miss" role="status"></p>'}` : `<div class="story-options">${options}</div>`}
     ${result}
@@ -2538,6 +2551,7 @@ function renderStoryContent() {
   markChaptersSeen(openStory, answers);
   const furigana = document.getElementById('story-furigana-btn');
   furigana.setAttribute('aria-pressed', String(!el.classList.contains('no-furigana')));
+  document.getElementById('story-slow-btn').setAttribute('aria-pressed', String(isStorySlow()));
 }
 
 // Neue Teile kommen unten dazu; was schon gelesen ist, bleibt samt aufgeklappter Übersetzungen stehen.
@@ -2562,12 +2576,18 @@ function showStoryGloss(button) {
 }
 
 // ===== Vorlesen am Stück =====
+function setStoryPlayButton(icon, label) {
+  const button = document.getElementById('story-play-btn');
+  button.textContent = icon;
+  button.setAttribute('aria-label', label);
+}
+
 function stopStoryPlayback() {
   if (!storyPlayback) return;
   storyPlayback = null;
   cancelSpeech();
   document.querySelectorAll('.story-line.is-spoken').forEach(el => el.classList.remove('is-spoken'));
-  document.getElementById('story-play-btn').textContent = '▶ Vorlesen';
+  setStoryPlayButton('▶', 'Vorlesen');
 }
 
 // Beginnt bei der obersten Zeile, die gerade zu sehen ist, und läuft bis zur nächsten Frage
@@ -2577,7 +2597,7 @@ function startStoryPlayback() {
   const from = lines.findIndex(l => l.getBoundingClientRect().top >= top - 4);
   if (from < 0) return;
   const run = storyPlayback = {};
-  document.getElementById('story-play-btn').textContent = '■ Stopp';
+  setStoryPlayButton('■', 'Vorlesen stoppen');
   const play = i => {
     if (storyPlayback !== run) return;
     lines[i - 1]?.classList.remove('is-spoken');
@@ -2616,6 +2636,12 @@ function initStoryEvents() {
     const isOff = document.getElementById('story-content').classList.toggle('no-furigana');
     localStorage.setItem(FURIGANA_OFF_KEY, isOff ? '1' : '0');
     e.currentTarget.setAttribute('aria-pressed', String(!isOff));
+  });
+  // Gilt ab der nächsten Zeile; eine laufende wird nicht unterbrochen
+  document.getElementById('story-slow-btn').addEventListener('click', e => {
+    const isSlow = !isStorySlow();
+    localStorage.setItem(STORY_SLOW_KEY, isSlow ? '1' : '0');
+    e.currentTarget.setAttribute('aria-pressed', String(isSlow));
   });
   document.getElementById('story-gloss').addEventListener('click', e => {
     if (e.target.closest('#story-gloss-close')) document.getElementById('story-gloss').classList.add('hidden');

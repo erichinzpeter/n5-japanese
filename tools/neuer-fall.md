@@ -50,6 +50,8 @@ wichtige Figur dort einen oder zwei neue Einträge mit `after: 'fall-N'`, neue G
 - **Die Leser ermitteln mit.** Zwei bis drei Fragen pro Kapitel, 13 bis 16 im ganzen Fall. Jede steht *vor* der Stelle, an der Mariko oder der Text die Antwort gibt.
   Mischen: Aussage prüfen („Verhör“), schließen („Kombiniere“), eine Spur im Bild antippen („Spurensuche“, `scene` und `spot`, mindestens drei pro Fall; die
   Stellen sind unsichtbar, die Spur muss man also im Bild wirklich erkennen), vorhersagen.
+  Verweist eine Frage auf ein Bild (「絵を見てください」, „Sieh dir das Bild an“), muss es bei der Frage selbst zu sehen sein: mit `picture: '<scene>'`
+  erscheint ein früheres Bild über den Antworten noch einmal. Nie auf ein Bild weiter oben verweisen. Das Gefragte muss darauf klar erkennbar sein.
   Reine Verständnisfragen höchstens eine pro Kapitel. Jede Erklärung nennt den Beleg und das Japanische daran.
 - **Fallakte:** Wer eine Frage beantwortet, bekommt mit `clue` einen Hinweis in die Akte, ohne Deutung, die die Lösung verrät.
 - **Eigener Verdacht:** in Kapitel 4 eine Frage mit `isGuess` und `id`. Sie zeigt die ganze Akte und wird nicht gewertet. `{ verdict: id }` steht direkt nach der Auflösung,

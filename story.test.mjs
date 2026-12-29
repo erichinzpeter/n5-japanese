@@ -116,6 +116,12 @@ for (const story of STORIES) {
       } else assert.ok(quiz.explanation, quiz.question);
       assert.ok(quiz.options.every(o => Boolean(o.spot) === Boolean(quiz.scene)), quiz.question);
     }
+    story.parts.forEach(({ quiz }, i) => {
+      if (!quiz) return;
+      // Wer „Sieh dir das Bild an“ liest, muss es bei der Frage sehen
+      if (/Bild|絵/.test(quiz.questionDe + storyText(quiz.question))) assert.ok(quiz.scene || quiz.picture, quiz.questionDe);
+      if (quiz.picture) assert.ok(story.parts.slice(0, i).some(p => p.scene === quiz.picture), quiz.picture);
+    });
     assert.ok(storyWords(story).length > 20);
     assert.ok(STORY_COVERS[story.cover], `Titelbild ${story.cover}`);
   });

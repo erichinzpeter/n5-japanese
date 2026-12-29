@@ -173,6 +173,16 @@ try {
     const stopped = await page.evaluate(() => played.length);
     await page.waitForTimeout(600);
     if (await page.evaluate(() => played.length) !== stopped) report('läuft nach Stopp weiter');
+    const listen = async () => {
+      await page.evaluate(() => { played.length = 0; });
+      await page.locator('[data-clip]').first().click();
+      await page.waitForFunction(() => played.length === 1);
+      return page.evaluate(() => played[0]);
+    };
+    const normal = await listen();
+    await page.click('#story-slow-btn');
+    const slower = await listen() / normal;
+    if (Math.abs(slower - 1 / 0.75) > 0.05) report(`Langsam dauert das ${slower}-Fache`);
     await context.setOffline(true);
     await page.evaluate(() => { played.length = 0; clipBuffers.clear(); });
     await page.locator('[data-clip]').first().click();

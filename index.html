@@ -105,7 +105,7 @@
     </div>
 
     <div class="home-footer">
-      <div class="app-version">v3.40.0</div>
+      <div class="app-version">v3.41.0</div>
     </div>
   </div>
 
@@ -222,7 +222,8 @@
       <button id="story-back-btn" class="list-back-btn" aria-label="Zurück zu den Geschichten"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg></button>
       <h2 class="list-title" id="story-number"></h2>
       <button id="story-furigana-btn" class="story-tool" type="button" aria-pressed="true">ふりがな</button>
-      <button id="story-play-btn" class="story-tool" type="button">▶ Vorlesen</button>
+      <button id="story-slow-btn" class="story-tool" type="button" aria-pressed="false">Langsam</button>
+      <button id="story-play-btn" class="story-tool" type="button" aria-label="Vorlesen">▶</button>
     </div>
     <div id="story-content" class="story-content"></div>
     <p id="story-credits" class="story-credits" lang="ja"></p>
@@ -373,6 +374,7 @@
   <script src="data/characters.js"></script>
   <script src="data/story-audio.js"></script>
   <script src="story.js"></script>
+  <script src="slow-speech.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

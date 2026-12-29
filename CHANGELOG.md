@@ -4,6 +4,18 @@
 
 ---
 
+## [3.41.0] — 2026-12-29
+
+### Neu
+
+- **Langsam vorlesen.** Der Knopf „Langsam“ über jeder Geschichte drosselt die Stimmen auf drei Viertel des Tempos, bei gleicher Tonhöhe. Die Einstellung bleibt gespeichert.
+
+### Behoben
+
+- Fragen, die auf ein Bild verweisen, zeigen dieses Bild jetzt direkt über den Antworten.
+
+---
+
 ## [3.40.0] — 2026-12-29
 
 ### Neu

@@ -26,8 +26,8 @@ for (const part of story.parts) {
   for (const l of part.lines || []) text.push(`${l.who || 'Erzähler'}: ${both(l.jp)}\n   DE: ${l.de}${l.concept ? `\n   Grammatik: ${l.concept}` : ''}`);
   if (part.verdict) text.push(`\n[Hier löst sich der Verdacht auf, je nach Antwort]`);
   if (part.quiz) {
-    const { question, questionDe, options, explanation, clue, scene } = part.quiz;
-    text.push(`\nFRAGE ${both(question)}\n   DE: ${questionDe}`, ...options.map(o => ` ${o.isRight ? '(richtig)' : '-'} ${both(o.jp)}`), `   Erklärung: ${explanation || options.map(o => `${storyText(o.jp)} → ${o.verdict}`).join(" | ")}`, ...(scene ? [`   (Spurensuche im Bild ${scene})`] : []), ...(clue ? [`   Fallakte: ${both(clue.jp)}\n   DE: ${clue.de}`] : []));
+    const { question, questionDe, options, explanation, clue, scene, picture } = part.quiz;
+    text.push(`\nFRAGE ${both(question)}\n   DE: ${questionDe}`, ...options.map(o => ` ${o.isRight ? '(richtig)' : '-'} ${both(o.jp)}`), `   Erklärung: ${explanation || options.map(o => `${storyText(o.jp)} → ${o.verdict}`).join(" | ")}`, ...(scene ? [`   (Spurensuche im Bild ${scene})`] : []), ...(picture ? [`   (zeigt noch einmal das Bild ${picture})`] : []), ...(clue ? [`   Fallakte: ${both(clue.jp)}\n   DE: ${clue.de}`] : []));
   }
 }
 text.push('\n## Hintergrund', ...story.notes.map(n => `${storyText(n.jp)}: ${n.de}`));
