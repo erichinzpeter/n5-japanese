@@ -104,9 +104,12 @@ function buildQueue(deckCards, srsState, today, roundSize, entryOf = card => srs
 // Durchkonjugieren: ein Wort trägt einen SRS-Eintrag pro Form (card.srsIds). Für die
 // Auswahl wird daraus ein Eintrag: fällig, sobald eine Form fällig ist, mit der Box der
 // schwächsten fälligen Form. Eine Form ohne Eintrag neben bewerteten (später
-// hinzugekommenes Feld) zählt als fällig in Box 1.
+// hinzugekommenes Feld) zählt als fällig in Box 1. Ausnahme sind Gruppe und ます-Form:
+// Sie kamen für alle Verben gleichzeitig dazu und machen allein kein Verb fällig.
+const DRILL_LATE_ID = /-drill-(group|masu)$/;
+
 function drillEntry(card, srsState, today) {
-  const known = card.srsIds.map(id => srsState.cards[id]);
+  const known = card.srsIds.filter(id => srsState.cards[id] || !DRILL_LATE_ID.test(id)).map(id => srsState.cards[id]);
   if (known.every(e => !e)) return null;
   const entries = known.map(e => e || { box: 1, seen: '', due: today });
   const due = entries.filter(e => isDueOn(e, today));

@@ -1,8 +1,8 @@
 'use strict';
 
 // Durchkonjugieren: baut aus einem Verb oder Adjektiv die Felder des Tipp-Drills und
-// prüft eine getippte Antwort. Vorgegeben ist immer die höfliche Gegenwart (買います,
-// 高いです, 静かです); alle anderen Formen tippt man selbst.
+// prüft eine getippte Antwort. Vorgegeben ist bei Verben die Wörterbuchform (買う), weil man
+// an ihr die Gruppe erkennt, bei Adjektiven die höfliche Gegenwart (高いです, 静かです).
 // Loaded as a plain <script> (browser globals) and imported in drill.test.mjs (Node).
 
 // Eigener Name statt `conjugate` (TDZ, siehe cloze.js) und statt `conjugateFn` (den
@@ -78,20 +78,20 @@ function drillVerbRule(key, ctx) {
   const { group, reading, word } = ctx;
   if (group === 3) {
     if (reading.endsWith('する')) {
-      const t = { plain: 'unregelmäßig: します → する', nai: 'unregelmäßig: する → しない', ta: 'する → した', te: 'する → して' }[key];
+      const t = { masu: 'する → します', nai: 'unregelmäßig: する → しない', ta: 'する → した', te: 'する → して' }[key];
       if (t) return t;
     } else {
-      const t = { plain: 'unregelmäßig: きます → くる', nai: 'Vokal wechselt: くる → こない', ta: 'くる → きた', te: 'くる → きて' }[key];
+      const t = { masu: 'Vokal wechselt: くる → きます', nai: 'Vokal wechselt: くる → こない', ta: 'くる → きた', te: 'くる → きて' }[key];
       if (t) return t;
     }
   } else if (group === 2) {
-    const t = { plain: 'ます weg + る', nai: 'る weg + ない', ta: 'る weg + た', te: 'る weg + て' }[key];
+    const t = { masu: 'る weg + ます', nai: 'る weg + ない', ta: 'る weg + た', te: 'る weg + て' }[key];
     if (t) return t;
   } else {
     const k = reading.slice(-1);
     const iku = reading === 'いく';
     switch (key) {
-      case 'plain': return `ます-Stamm: i-Laut → u-Laut (${drillGodan.I[k]} → ${k})`;
+      case 'masu': return `u-Laut → i-Laut + ます (${k} → ${drillGodan.I[k]}ます)`;
       case 'nai':
         if (reading === 'ある') return 'Ausnahme: ある → ない';
         return k === 'う' ? 'う → わない (nicht あない)' : `u-Laut → a-Laut + ない (${k} → ${drillGodan.A[k]}ない)`;
@@ -102,7 +102,7 @@ function drillVerbRule(key, ctx) {
   return DRILL_VERB_COMMON_RULES[key];
 }
 
-// Gruppen-Erklärung eines Verbs (vor dem Tippen).
+// Woran man die Gruppe erkennt: erst する/来る, dann die Endung, dann der Laut vor る.
 function drillVerbNote(c, item) {
   const reading = drillFirst(item.reading);
   let note;
@@ -111,11 +111,13 @@ function drillVerbNote(c, item) {
       ? 'Gruppe 3 (unregelmäßig): する und alle 〜する-Verben.'
       : 'Gruppe 3 (unregelmäßig): 来る wechselt den Vokal (き / こ).';
   } else if (c.group === 2) {
-    note = 'Gruppe 2 (Ichidan): endet auf -iru/-eru – る fällt einfach weg.';
+    note = 'Gruppe 2 (Ichidan): Vor る steht i oder e. る fällt einfach weg.';
   } else if (reading.endsWith('る') && (DRILL_I_ROW + DRILL_E_ROW).includes(reading.slice(-2, -1))) {
-    note = 'Gruppe 1 (Godan) – Ausnahme: endet auf -iru/-eru wie Gruppe 2, konjugiert aber wie Gruppe 1.';
+    note = 'Gruppe 1 (Godan) – Ausnahme: Vor る steht i oder e wie bei Gruppe 2. Auswendig lernen.';
+  } else if (reading.endsWith('る')) {
+    note = 'Gruppe 1 (Godan): Vor る steht a, u oder o, also immer Gruppe 1. Der letzte Laut (る) wechselt die Reihe.';
   } else {
-    note = `Gruppe 1 (Godan): der letzte u-Laut (${reading.slice(-1)}) wechselt die Reihe.`;
+    note = `Gruppe 1 (Godan): Endet nicht auf る, also immer Gruppe 1. Der letzte Laut (${reading.slice(-1)}) wechselt die Reihe.`;
   }
   if (reading === 'ある') note += ' Ausnahme: verneint ない (nicht あらない).';
   if (reading === 'いく') note += ' Ausnahme: て/た-Form 行って / 行った.';
@@ -143,16 +145,16 @@ function drillVerb(c, byLabel, item) {
   const masu = byLabel('ます-Form'), nai = byLabel('ない-Form');
   const ctx = { group: c.group, reading: drillFirst(item.reading), word: drillFirst(dict.word) };
   // Grundform = die Form, auf der die Regel arbeitet.
-  const baseFor = { plain: masu, masen: masu, mashita: masu, masendeshita: masu, mashou: masu, tai: masu,
+  const baseFor = { masen: masu, mashita: masu, masendeshita: masu, mashou: masu, tai: masu,
     nakatta: nai, nakereba: nai, teimasu: byLabel('て-Form') };
   const f = (key, row, col, form, variants) => drillField(key, row, col, form, variants, drillVerbRule(key, ctx), baseFor[key] || dict);
   const [must, ...mustVariants] = DRILL_MUST_ENDINGS.map(ending => drillSwap(nai, 'ない', ending));
   return {
     kind: c.kind, group: c.group,
     groupNote: drillVerbNote(c, item),
-    given: { word: masu.word, reading: masu.reading },
+    given: { word: dict.word, reading: dict.reading },
     fields: [
-      f('plain',        'Gegenwart',        'einfach', dict),
+      f('masu',         'Gegenwart',        'höflich', masu),
       f('nai',          'Verneinung',       'einfach', nai),
       f('ta',           'Vergangenheit',    'einfach', byLabel('た-Form')),
       f('nakatta',      'Verg.-Verneinung', 'einfach', drillSwap(nai, 'ない', 'なかった')),
@@ -241,7 +243,7 @@ function drillForms(item) {
 // Kacheln im Startdialog: jede Kachel schaltet eine oder mehrere Drill-Felder.
 const DRILL_FORM_GROUPS = {
   verb: [
-    { id: 'plain',   label: 'Wörterbuchform', keys: ['plain'] },
+    { id: 'masu',    label: 'ます',            keys: ['masu'] },
     { id: 'nai',     label: 'ない',            keys: ['nai'] },
     { id: 'ta',      label: 'た',              keys: ['ta'] },
     { id: 'nakatta', label: 'なかった',        keys: ['nakatta'] },
@@ -298,6 +300,10 @@ function drillSrsId(item, key) {
   return `${item.id}-drill-${key}`;
 }
 
+// Die Gruppe eines Verbs hat ihre eigene Lernkurve. Gefragt wird sie, solange sie neu oder fällig ist.
+const DRILL_GROUP_KEY = 'group';
+const isGroupAsked = (entry, today) => !entry || entry.due <= today;
+
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { drillForms, drillFormsFor, DRILL_FORM_GROUPS, DRILL_MUST_ENDINGS, checkDrillAnswer, drillSrsId };
+  module.exports = { DRILL_GROUP_KEY, isGroupAsked, drillForms, drillFormsFor, DRILL_FORM_GROUPS, DRILL_MUST_ENDINGS, checkDrillAnswer, drillSrsId };
 }

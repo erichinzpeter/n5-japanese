@@ -189,7 +189,9 @@ function openStartModal(homeDeck) {
   const groupDefs = drillGroupsFor(deck);
   if (groupDefs) {
     const known = groupDefs.map(g => g.id);
-    const saved = Array.isArray(prefs.drillGroups) ? prefs.drillGroups.filter(id => known.includes(id)) : [];
+    // Bei Verben ist die Wörterbuchform jetzt vorgegeben; wer sie gewählt hatte, übt stattdessen ます.
+    const renamed = id => deck === 'verben' && id === 'plain' ? 'masu' : id;
+    const saved = Array.isArray(prefs.drillGroups) ? prefs.drillGroups.map(renamed).filter(id => known.includes(id)) : [];
     // Ältere Einstellungen haben kein allForms und kennen なければなりません noch nicht.
     const allForms = prefs.allForms ?? known.every(id => id === 'nakereba' || saved.includes(id));
     state.drillGroups = saved.length && !allForms ? saved : known;
@@ -288,7 +290,7 @@ function collectDeckCards(deck) {
         const forms = drillFormsFor(v, state.drillGroups);
         if (forms) cards.push({
           item: v, type: 'drill', dir: 'fwd', id: v.id, forms,
-          srsIds: forms.fields.map(f => drillSrsId(v, f.key)),
+          srsIds: [...(forms.kind === 'verb' ? [DRILL_GROUP_KEY] : []), ...forms.fields.map(f => f.key)].map(key => drillSrsId(v, key)),
         });
       });
     } else if (deck === 'verben' && state.form === 'masu') {
@@ -742,7 +744,7 @@ function renderDrillCard() {
   // Nur mit allen Feldern gibt es die Tabelle; bei einer Auswahl stehen alle Felder einzeln darunter.
   const tableFields = forms.full ? forms.fields.filter(f => f.col) : [];
   const rows = [...new Set(tableFields.map(f => f.row))];
-  // Die höfliche Gegenwart hat kein Feld — dort steht die vorgegebene Form.
+  // Die vorgegebene Form hat kein Feld (Verben: einfache Gegenwart, Adjektive: höfliche).
   const cell = (row, col) => {
     const f = tableFields.find(t => t.row === row && t.col === col);
     const isWide = tableFields.some(t => t.row === row && isWideField(t));
@@ -759,24 +761,68 @@ function renderDrillCard() {
       ${drillInputHtml(f, idx.get(f))}
     </div>`).join('');
 
-  const kind = DRILL_KIND_LABELS[forms.kind] + (forms.group ? ` — Gruppe ${forms.group}` : '');
+  if (forms.group && card.isGroupAsked === undefined) {
+    card.isGroupAsked = state.freePractice || isGroupAsked(loadSRS().cards[drillSrsId(item, DRILL_GROUP_KEY)], todayStr());
+  }
+  const groupHtml = card.isGroupAsked ? `
+    <div class="group-quiz" role="group" aria-label="Welche Gruppe?">
+      <div class="group-quiz-title">Welche Gruppe?</div>
+      ${DRILL_GROUPS.map(g => `<button type="button" class="group-btn" data-verb-group="${g.group}"><strong>${g.group}</strong>${g.name}</button>`).join('')}
+    </div>` : '';
+  const kind = DRILL_KIND_LABELS[forms.kind] + (forms.group && !card.isGroupAsked ? ` — Gruppe ${forms.group}` : '');
   panel.innerHTML = `
     <div class="drill-head">
       <div class="card-type-label">${escHtml(kind)}</div>
-      <div class="drill-group-note">${escHtml(forms.groupNote)}</div>
       <div class="drill-given">
         <span class="drill-given-word">${escHtml(forms.given.word)}</span>
         ${speakBtn(forms.given.reading.split('／')[0], 'btn-speak-word')}
       </div>
       <div class="drill-given-reading">${escHtml(forms.given.reading)}</div>
       <div class="drill-meaning">${escHtml(item.meaning)}</div>
+      ${groupHtml}
+      <div class="drill-group-note${card.isGroupAsked ? ' hidden' : ''}" role="status">${escHtml(forms.groupNote)}</div>
     </div>
+    <div class="drill-fields${card.isGroupAsked ? ' hidden' : ''}">
     ${tableFields.length ? `<div class="drill-table">
       <div class="drill-col-head">einfach</div>
       <div class="drill-col-head">höflich</div>
       ${rowsHtml}
     </div>` : ''}
-    <div class="drill-extras${tableFields.length ? '' : ' drill-extras--solo'}">${extrasHtml}</div>`;
+    <div class="drill-extras${tableFields.length ? '' : ' drill-extras--solo'}">${extrasHtml}</div>
+    </div>`;
+  if (card.isGroupAsked) askVerbGroup(card, panel);
+  else finishTypingPanel(panel);
+}
+
+// Schritt 1 bei Verben: erst die Gruppe, danach erscheinen die Felder. Auch nach einem Fehler
+// geht es weiter, denn die richtige Gruppe braucht man zum Bilden der Formen.
+const DRILL_GROUPS = [{ group: 1, name: 'Godan' }, { group: 2, name: 'Ichidan' }, { group: 3, name: 'unregelmäßig' }];
+
+function askVerbGroup(card, panel) {
+  panel.scrollTop = 0;
+  const resultEl = document.getElementById('drill-result');
+  resultEl.textContent = '';
+  resultEl.classList.remove('correct', 'wrong');
+  document.getElementById('drill-btn').classList.add('hidden');
+  panel.querySelectorAll('.group-btn').forEach(btn => {
+    btn.addEventListener('click', () => { if (!isFreshCard()) answerVerbGroup(card, panel, Number(btn.dataset.verbGroup)); });
+  });
+}
+
+function answerVerbGroup(card, panel, picked) {
+  if (card.isGroupRight !== undefined) return;
+  card.isGroupRight = picked === card.forms.group;
+  panel.querySelectorAll('.group-btn').forEach(btn => {
+    const group = Number(btn.dataset.verbGroup);
+    btn.disabled = true;
+    if (group === card.forms.group) btn.classList.add('is-right');
+    else if (group === picked) btn.classList.add('is-wrong');
+  });
+  const noteEl = panel.querySelector('.drill-group-note');
+  noteEl.textContent = `${card.isGroupRight ? 'Richtig.' : 'Leider nein.'} ${card.forms.groupNote}`;
+  noteEl.classList.remove('hidden');
+  panel.querySelector('.drill-fields').classList.remove('hidden');
+  document.getElementById('drill-btn').classList.remove('hidden');
   finishTypingPanel(panel);
 }
 
@@ -785,6 +831,7 @@ function prepareTypingPanel() {
   state.drillChecked = false;
   state.drillAllOk = false;
   renderProgress();
+  document.getElementById('drill-btn').classList.remove('hidden');
 
   // Flip-Karten-Bedienelemente gehören nicht zum Drill.
   document.getElementById('card-controls').style.display = 'none';
@@ -901,6 +948,8 @@ function checkDrill() {
     panel.querySelector('.compare-reading').remove();
     panel.querySelector('.compare-after').classList.remove('hidden');
   }
+  // Die Gruppe zählt wie ein weiteres Feld.
+  if (card.isGroupRight !== undefined) results.unshift({ field: { key: DRILL_GROUP_KEY, label: 'Gruppe erkennen' }, ok: card.isGroupRight });
   recordDrillOutcome(card, results);
 
   const right = results.filter(r => r.ok).length;
@@ -944,7 +993,8 @@ function advanceDrill() {
   cancelSpeech();
   const card = state.session[state.sessionIdx];
   if (state.drillAllOk) state.graduated.add(card.id);
-  else requeueCard(card);
+  // Bei der Wiedervorlage wird die Gruppe nur noch einmal gefragt, wenn sie falsch war.
+  else requeueCard({ ...card, isGroupAsked: card.isGroupRight === false, isGroupRight: undefined });
   state.sessionIdx++;
   if (state.sessionIdx >= state.session.length) renderDone();
   else renderCurrentCard();
@@ -2488,6 +2538,13 @@ function initEvents() {
     if (el.dataset.pitch) speakStoryLine(el);
     else speakJapanese(el.dataset.speak);
   }, true);
+
+  // Gruppe per Taste 1–3 wählen
+  document.addEventListener('keydown', e => {
+    if (!/^[123]$/.test(e.key) || e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!document.getElementById('screen-session').classList.contains('active') || state.mode !== 'drill') return;
+    document.querySelector(`#drill-panel .group-btn[data-verb-group="${e.key}"]:enabled`)?.click();
+  });
 
   document.addEventListener('keydown', e => {
     if (!e.target.matches('.list-row-summary') || (e.key !== 'Enter' && e.key !== ' ')) return;

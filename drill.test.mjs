@@ -19,13 +19,13 @@ const field = (item, key) => drill.drillForms(item).fields.find(f => f.key === k
 const words = item => Object.fromEntries(drill.drillForms(item).fields.map(f => [f.key, f.word]));
 const readings = item => Object.fromEntries(drill.drillForms(item).fields.map(f => [f.key, f.reading]));
 
-test('Verb: vorgegeben ist die ます-Form', () => {
-  assert.deepEqual(drill.drillForms(KAU).given, { word: '買います', reading: 'かいます' });
+test('Verb: vorgegeben ist die Wörterbuchform', () => {
+  assert.deepEqual(drill.drillForms(KAU).given, { word: '買う', reading: 'かう' });
 });
 
 test('Verb: alle zwölf Felder für 買う', () => {
   assert.deepEqual(words(KAU), {
-    plain: '買う', nai: '買わない', ta: '買った', nakatta: '買わなかった',
+    masu: '買います', nai: '買わない', ta: '買った', nakatta: '買わなかった',
     masen: '買いません', mashita: '買いました', masendeshita: '買いませんでした',
     te: '買って', teimasu: '買っています', tai: '買いたい', mashou: '買いましょう',
     nakereba: '買わなければなりません',
@@ -40,13 +40,13 @@ test('Verb: Ichidan', () => {
 });
 
 test('Verb: する-Kompositum', () => {
-  assert.deepEqual(drill.drillForms(BENKYOU).given, { word: '勉強します', reading: 'べんきょうします' });
+  assert.deepEqual(drill.drillForms(BENKYOU).given, { word: '勉強する', reading: 'べんきょうする' });
   assert.equal(readings(BENKYOU).nakatta, 'べんきょうしなかった');
-  assert.equal(words(BENKYOU).plain, '勉強する');
+  assert.equal(words(BENKYOU).masu, '勉強します');
 });
 
 test('Verb: 来る', () => {
-  assert.deepEqual(drill.drillForms(KURU).given, { word: '来ます', reading: 'きます' });
+  assert.deepEqual(drill.drillForms(KURU).given, { word: '来る', reading: 'くる' });
   assert.equal(readings(KURU).nai, 'こない');
   assert.equal(readings(KURU).nakatta, 'こなかった');
 });
@@ -69,7 +69,7 @@ test('Verb: ています-Form', () => {
 
 test('Verb: Labels', () => {
   assert.equal(field(KAU, 'masen').label, 'höflich · Verneinung');
-  assert.equal(field(KAU, 'plain').label, 'einfach · Gegenwart');
+  assert.equal(field(KAU, 'masu').label, 'höflich · Gegenwart');
   assert.equal(field(KAU, 'te').label, 'て-Form');
   assert.equal(field(KAU, 'te').col, null);
 });
@@ -176,7 +176,7 @@ test('drillSrsId', () => {
 // Endungen je Form, damit falsche, aber nicht leere Formen auffallen.
 const SHAPES = {
   verb: {
-    masen: /ません$/, mashita: /ました$/, masendeshita: /ませんでした$/, tai: /たい$/,
+    masu: /ます$/, masen: /ません$/, mashita: /ました$/, masendeshita: /ませんでした$/, tai: /たい$/,
     mashou: /ましょう$/, nai: /ない$/, nakatta: /なかった$/, te: /[てで]$/, teimasu: /[てで]います$/, ta: /[ただ]$/,
   },
   'i-adj': {
@@ -196,7 +196,7 @@ test('jedes Verb und Adjektiv aus den Daten ergibt vollständige Felder', () => 
     const f = drill.drillForms(v);
     assert.ok(f, `${v.word}: keine Formen`);
     assert.ok(f.given.word && f.given.reading, `${v.word}: vorgegebene Form leer`);
-    if (f.kind === 'verb') assert.match(f.given.reading, /ます$/, `${v.word}: ${f.given.reading}`);
+    if (f.kind === 'verb') assert.match(f.given.reading, /[うくぐすつぬぶむる]$/, `${v.word}: ${f.given.reading}`);
     for (const fld of f.fields) {
       assert.ok(fld.word && fld.reading, `${v.word} ${fld.key}: leer`);
       assert.doesNotMatch(fld.word + fld.reading, /undefined/, `${v.word} ${fld.key}`);
@@ -236,7 +236,7 @@ test('drillFormsFor: Verb-Gruppen', () => {
   assert.equal(keysOf(KAU, []).length, 12);
   assert.equal(drill.drillFormsFor(KAU, null).full, true);
   assert.equal(drill.drillFormsFor(KAU, drill.DRILL_FORM_GROUPS.verb.map(g => g.id)).full, true);
-  assert.equal(drill.drillFormsFor(KAU, ['te']).given.word, '買います');
+  assert.equal(drill.drillFormsFor(KAU, ['te']).given.word, '買う');
 });
 
 test('drillFormsFor: Adjektive und leere Pools', () => {
@@ -263,6 +263,25 @@ test('groupNote', () => {
   assert.doesNotMatch(note(ANZEN), /Ausnahme/);
 });
 
+test('groupNote: der Weg zur Gruppe', () => {
+  assert.match(note(NOMU), /nicht auf る/);
+  assert.match(note({ id: 'x23', word: '作る', reading: 'つくる', pos: 'Verb (Godan, る)' }), /a, u oder o/);
+  assert.match(note(TABERU), /i oder e/);
+});
+
+test('rule: ます-Form je Gruppe', () => {
+  assert.equal(rule(NOMU, 'masu'), 'u-Laut → i-Laut + ます (む → みます) · 飲む → 飲みます');
+  assert.equal(rule(TABERU, 'masu'), 'る weg + ます · 食べる → 食べます');
+  assert.equal(rule(BENKYOU, 'masu'), 'する → します · 勉強する → 勉強します');
+  assert.equal(rule(KURU, 'masu'), 'Vokal wechselt: くる → きます · 来る → 来ます');
+});
+
+test('isGroupAsked: neu oder fällig', () => {
+  assert.equal(drill.isGroupAsked(undefined, '2026-12-29'), true);
+  assert.equal(drill.isGroupAsked({ box: 2, due: '2026-12-29' }, '2026-12-29'), true);
+  assert.equal(drill.isGroupAsked({ box: 2, due: '2026-12-30' }, '2026-12-29'), false);
+});
+
 test('rule', () => {
   assert.ok(rule(IRU_ENTER, 'te').includes('る → って · 入る → 入って'));
   assert.ok(rule(NOMU, 'nai').includes('む → まない'));
@@ -276,7 +295,7 @@ test('rule', () => {
 });
 
 test('rule: Grundform ist die Form, auf der die Regel arbeitet', () => {
-  assert.ok(rule(IRU_ENTER, 'plain').endsWith('入ります → 入る'));
+  assert.ok(rule(IRU_ENTER, 'masu').endsWith('る → ります) · 入る → 入ります'));
   assert.ok(rule(IRU_ENTER, 'masen').endsWith('入ります → 入りません'));
   assert.ok(rule(IRU_ENTER, 'nakatta').endsWith('入らない → 入らなかった'));
   assert.ok(rule(IRU_ENTER, 'teimasu').endsWith('入って → 入っています'));

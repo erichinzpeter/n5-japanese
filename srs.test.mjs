@@ -210,3 +210,20 @@ test('buildDrillQueue: Form ohne Eintrag neben bewerteten zählt als fällig', (
   const q = srs.buildDrillQueue([drillCard('v1', ['te', 'tai'])], state, '2026-10-20', 1);
   assert.deepEqual(q.map(c => c.id), ['v1']);
 });
+
+test('buildDrillQueue: fehlende Gruppe oder ます-Form macht ein geübtes Verb nicht fällig', () => {
+  const state = { v: 1, cards: {
+    'v1-drill-te': { box: 4, seen: '2026-10-20', due: '2026-10-27' },
+  } };
+  const q = srs.buildDrillQueue([drillCard('v1', ['group', 'masu', 'te'])], state, '2026-10-20', 1);
+  assert.deepEqual(q, []);
+});
+
+test('buildDrillQueue: eine fällige Gruppe macht das Verb fällig', () => {
+  const state = { v: 1, cards: {
+    'v1-drill-te': { box: 4, seen: '2026-10-19', due: '2026-10-26' },
+    'v1-drill-group': { box: 1, seen: '2026-10-19', due: '2026-10-20' },
+  } };
+  const q = srs.buildDrillQueue([drillCard('v1', ['group', 'te'])], state, '2026-10-20', 1);
+  assert.deepEqual(q.map(c => c.id), ['v1']);
+});
