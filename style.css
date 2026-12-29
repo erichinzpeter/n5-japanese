@@ -2715,6 +2715,11 @@ body {
   .form-tile-word { font-size: 16px; }
 }
 
+@media (max-width: 350px) {
+  #screen-story .story-header .list-title { display: none; }
+  #story-furigana-btn { margin-left: auto; }
+}
+
 @media (max-height: 600px) {
   .drill-panel { padding: 14px 16px; }
   .drill-head { margin-bottom: 8px; }
@@ -2919,6 +2924,7 @@ body {
 /* Im Querformat schmaler statt gestaucht, sonst verrutschen die Stellen (Bild: 360 × 230) */
 .story-search { position: relative; max-width: calc((100dvh - 130px) * 360 / 230); margin-inline: auto; border: 3px solid var(--ink); }
 .story-search .scene { max-height: none; }
+.story-reminder { margin-bottom: 16px; border: 3px solid var(--ink); }
 .story-spot {
   position: absolute;
   aspect-ratio: 1;
