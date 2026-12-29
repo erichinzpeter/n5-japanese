@@ -50,10 +50,10 @@ def build_app_js():
 
 def pack_audio():
     index, pack, number = {}, b"", 0
-    clips = sorted((ROOT / "audio").glob("*.mp3"))
+    clips = sorted((ROOT / "audio").rglob("*.mp3"))
     for i, clip in enumerate(clips):
         data = clip.read_bytes()
-        index[clip.name] = [f"p{number:03}.mp3", len(pack), len(data)]
+        index[clip.relative_to(ROOT / "audio").as_posix()] = [f"p{number:03}.mp3", len(pack), len(data)]
         pack += data
         if len(pack) >= PACK_BYTES or i == len(clips) - 1:
             (DIST / "audio" / f"p{number:03}.mp3").write_bytes(pack)
