@@ -4,6 +4,18 @@
 
 ---
 
+## [3.42.0] — 2026-12-29
+
+### Neu
+
+- **Mitlesen beim Vorlesen.** In den Geschichten leuchtet das Wort auf, das gerade gesprochen wird.
+
+### Geändert
+
+- „Langsam“ klingt natürlicher: Die Zeilen sind eigens langsamer eingesprochen (85 % statt 75 %), statt die normale Aufnahme zu dehnen.
+
+---
+
 ## [3.41.0] — 2026-12-29
 
 ### Neu

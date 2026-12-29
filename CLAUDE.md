@@ -34,10 +34,9 @@ git push origin main     # deployed automatisch via GitHub Pages, sofern die CI 
 - `figures.js`   — die sechs Figuren der Geschichten und ihre Gäste (`guest: true`) als gezeichnete SVG-Strichmännchen: Figur, Pose, Gesicht, Ansicht, Gegenstand (pure module, `node --test`; in der App am Rundenende und in der Einführung)
 - `scenes.js`    — Schauplätze der Geschichten als gezeichnete Manga-Bilder, mit dem Stift aus `figures.js` (pure module, `node --test`)
 - `story.js`     — Auszeichnung der Geschichtentexte: Lesungen, antippbare Wörter, tägliches Freischalten der Kapitel, Fallakte, eigener Verdacht, Steckbriefe, Auswertung (pure module, `node --test`)
-- `slow-speech.js` — dehnt die Clips der Geschichten bei gleicher Tonhöhe, für den Knopf „Langsam“ (pure module, `node --test`)
 - `data/stories.js` — `const STORIES` (1 Geschichte; Format steht im Dateikopf)
 - `data/characters.js` — `const CHARACTERS`: Steckbriefe der Figuren aus Bijis Sicht („Bijis Notizbuch“), wachsen mit jedem gelesenen Fall; was wirklich gilt, steht in `tools/neuer-fall.md`
-- `data/story-audio.js` — `const STORY_AUDIO`: Clips aus `audio/geschichten/` je Zeile und Namensnennung der Stimmen (erzeugt von `tools/story-audio.py`)
+- `data/story-audio.js` — `const STORY_AUDIO`: Clips aus `audio/geschichten/` je Zeile (normal und langsam) mit den Startzeiten der Wörter, dazu Namensnennung der Stimmen (erzeugt von `tools/story-audio.py`)
 - `tools/story-audio.py` — vertont eine Geschichte mit Aivis (über `uv run`) und prüft die Lesungen; Besetzung in `tools/story-voices.json`
 - `tools/neuer-fall.md` — Anleitung und Chronik für neue Geschichten (jeden Sonntag schreibt eine geplante Aufgabe einen Fall)
 - `tools/story-shots.mjs` — Kontrollbilder und Lesetext einer Geschichte; `tools/browser.mjs` ist der gemeinsame Unterbau mit `smoke.mjs`

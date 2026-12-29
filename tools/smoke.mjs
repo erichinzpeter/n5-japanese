@@ -168,11 +168,14 @@ try {
     await page.click('#story-play-btn');
     await page.waitForFunction(() => played.length >= 4);
     if (await page.locator('.story-line.is-spoken').count() !== 1) report('nicht genau eine Zeile markiert');
+    await page.waitForFunction(() => document.querySelector('.is-spoken .story-spoken.is-now'));
+    if (await page.evaluate(() => new Set([...document.querySelectorAll('.is-now')].map(el => el.dataset.at)).size) > 1) report('mehr als ein Wort markiert');
     await page.click('#story-play-btn');
     await page.waitForTimeout(400);
     const stopped = await page.evaluate(() => played.length);
     await page.waitForTimeout(600);
     if (await page.evaluate(() => played.length) !== stopped) report('läuft nach Stopp weiter');
+    if (await page.locator('.is-now').count()) report('Wort nach Stopp noch markiert');
     const listen = async () => {
       await page.evaluate(() => { played.length = 0; });
       await page.locator('[data-clip]').first().click();
@@ -182,7 +185,7 @@ try {
     const normal = await listen();
     await page.click('#story-slow-btn');
     const slower = await listen() / normal;
-    if (Math.abs(slower - 1 / 0.75) > 0.05) report(`Langsam dauert das ${slower}-Fache`);
+    if (slower < 1.08 || slower > 1.3) report(`Langsam dauert das ${slower}-Fache`);
     await context.setOffline(true);
     await page.evaluate(() => { played.length = 0; clipBuffers.clear(); });
     await page.locator('[data-clip]').first().click();

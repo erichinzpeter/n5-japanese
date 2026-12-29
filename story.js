@@ -24,6 +24,26 @@ function storyHtml(markup) {
     : word)));
 }
 
+// Wie storyHtml, dazu jedes gesprochene Wort (words, zusammen der gedruckte Text) in <span class="story-spoken" data-at="Nummer">.
+// Reicht ein Wort über den Rand eines antippbaren Worts, bekommt es zwei Spans mit derselben Nummer.
+function spokenHtml(markup, words) {
+  const owners = words.flatMap((word, i) => Array(word.length).fill(i));
+  let at = 0, current = -1, html = '';
+  const close = () => { if (current >= 0) html += '</span>'; current = -1; };
+  for (const [token, base] of storyHtml(markup).matchAll(/<ruby>(.*?)<rt>.*?<\/ruby>|<[^>]+>|&\w+;|[^]/g)) {
+    if (token[0] === '<' && !base) { close(); html += token; continue; }
+    if (owners[at] !== current) {
+      close();
+      current = owners[at];
+      html += `<span class="story-spoken" data-at="${current}">`;
+    }
+    html += token;
+    at += base ? base.length : 1;
+  }
+  close();
+  return html;
+}
+
 // Alle erklärten Wörter der Geschichte in Lesereihenfolge, jedes einmal
 function storyWords(story) {
   const seen = new Map();
@@ -79,5 +99,5 @@ function storyScore(story, answers = {}) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { storyText, storyKana, storyHtml, storyWords, chapterStarts, openChapters, visibleParts, storyClues, storyGuess, knownCharacters, storyScore };
+  module.exports = { storyText, storyKana, storyHtml, spokenHtml, storyWords, chapterStarts, openChapters, visibleParts, storyClues, storyGuess, knownCharacters, storyScore };
 }
