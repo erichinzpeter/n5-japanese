@@ -20,3 +20,13 @@ const VERB_FORMS = [
   { key: "mashou", label: "ましょう-Form", says: "Du schlägst etwas Gemeinsames vor.", example: "lass uns trinken", register: "höflich: Kollegen, Bekannte", cue: "Schlag vor, es gemeinsam zu tun.", concept: "c-mashou-masenka" },
   { key: "nakereba", label: "なければなりません-Form", says: "Etwas ist nötig, du hast keine Wahl.", example: "ich muss trinken", register: "höflich: Fremde, Kollegen, Chef", cue: "Sag höflich, dass es sein muss.", concept: null },
 ];
+
+// Verben, die keine freie Entscheidung beschreiben oder bei denen „ich möchte“, „lass uns“ und
+// „ich muss“ ohne passende Situation seltsam klingen. たい, ましょう und なければなりません
+// werden bei ihnen nur mit eigener Situation gefragt.
+const UNWILLED_VERBS = [
+  "ある", "分かる", "知る", "困る", "終わる", "始まる", "止まる", "思う", "なる", "着く", "怒る", "落とす",
+  "かかる", "変わる", "混む", "死ぬ", "すく", "違う", "届く", "直る", "開く", "降る", "もらう", "いただく",
+  "忘れる", "疲れる", "生まれる", "遅れる", "落ちる", "できる", "増える", "くれる",
+  "けがをする", "失敗する", "合格する", "せきをする",
+];

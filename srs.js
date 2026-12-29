@@ -110,8 +110,9 @@ function buildQueue(deckCards, srsState, today, roundSize, entryOf = card => srs
 const DRILL_LATE_ID = /-drill-(group|masu)$/;
 
 function drillEntry(card, srsState, today) {
+  // Neu ist ein Wort, solange keine der gewählten Formen geübt wurde; die Gruppe allein zählt nicht.
+  if (!card.srsIds.some(id => srsState.cards[id] && !id.endsWith('-drill-group'))) return null;
   const known = card.srsIds.filter(id => srsState.cards[id] || !(card.isSituational || DRILL_LATE_ID.test(id))).map(id => srsState.cards[id]);
-  if (known.every(e => !e)) return null;
   const entries = known.map(e => e || { box: 1, seen: '', due: today });
   const due = entries.filter(e => isDueOn(e, today));
   const pool = due.length ? due : entries;

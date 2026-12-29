@@ -292,9 +292,11 @@ function collectDeckCards(deck) {
       // Eine Karte pro Wort; die SRS-Einträge hängen an den einzelnen Formen (srsIds).
       items.forEach(v => {
         const forms = drillFormsFor(v, state.drillGroups);
-        if (forms) cards.push({
+        const isSituational = forms?.kind === 'verb' && state.scope === 'situation';
+        if (isSituational) forms.fields = practiceFields(v, forms.fields, SITUATIONS, UNWILLED_VERBS);
+        if (forms?.fields.length) cards.push({
           item: v, type: 'drill', dir: 'fwd', id: v.id, forms,
-          isSituational: forms.kind === 'verb' && state.scope === 'situation',
+          isSituational,
           srsIds: [...(forms.kind === 'verb' ? [DRILL_GROUP_KEY] : []), ...forms.fields.map(f => f.key)].map(key => drillSrsId(v, key)),
         });
       });

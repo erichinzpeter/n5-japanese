@@ -3,16 +3,16 @@
 // Fehlt für ein Verb eine Situation, gilt der cue aus verbforms.js.
 const SITUATIONS = [
   // ===== ます-Form =====
-  { id: "sit001", verb: "飲む", key: "masu", situation: "Dein Arzt fragt, was du morgens trinkst. Antworte: Kaffee.", jp: "毎朝コーヒーを{飲みます}。", reading: "まいあさコーヒーを{のみます}。", de: "Ich trinke jeden Morgen Kaffee." },
-  { id: "sit002", verb: "起きる", key: "masu", situation: "Eine Kollegin fragt, wann du aufstehst. Sag: um sechs.", jp: "毎日六時に{起きます}。", reading: "まいにちろくじに{おきます}。", de: "Ich stehe jeden Tag um sechs auf." },
+  { id: "sit001", verb: "飲む", key: "masu", situation: "Ihr bestellt im Café. Sag deiner Kollegin, was du nimmst: Du trinkst Kaffee.", jp: "私はコーヒーを{飲みます}。", reading: "わたしはコーヒーを{のみます}。", de: "Ich trinke Kaffee." },
+  { id: "sit002", verb: "起きる", key: "masu", situation: "Eine Kollegin fragt, wann du morgen aufstehst. Sag: um sechs.", jp: "明日は六時に{起きます}。", reading: "あしたはろくじに{おきます}。", de: "Morgen stehe ich um sechs auf." },
   { id: "sit003", verb: "行く", key: "masu", situation: "Dein Chef fragt nach deinen Plänen. Sag, dass du morgen nach Kyoto fährst.", jp: "明日、京都へ{行きます}。", reading: "あした、きょうとへ{いきます}。", de: "Morgen fahre ich nach Kyoto." },
   { id: "sit004", verb: "帰る", key: "masu", situation: "Sag deinem Chef, dass du um fünf nach Hause gehst.", jp: "五時にうちへ{帰ります}。", reading: "ごじにうちへ{かえります}。", de: "Ich gehe um fünf Uhr nach Hause." },
-  { id: "sit005", verb: "食べる", key: "masu", situation: "Deine Gastmutter fragt, was du morgens isst. Antworte: Brot.", jp: "朝、パンを{食べます}。", reading: "あさ、パンを{たべます}。", de: "Morgens esse ich Brot." },
+  { id: "sit005", verb: "食べる", key: "masu", situation: "Deine Gastmutter fragt, was du morgen früh isst. Antworte: Brot.", jp: "明日の朝、パンを{食べます}。", reading: "あしたのあさ、パンを{たべます}。", de: "Morgen früh esse ich Brot." },
   { id: "sit006", verb: "来る", key: "masu", situation: "Sag am Empfang, dass morgen ein Freund kommt.", jp: "明日、友だちが{来ます}。", reading: "あした、ともだちが{きます}。", de: "Morgen kommt ein Freund." },
-  { id: "sit007", verb: "勉強する", key: "masu", situation: "Dein Lehrer fragt, was du abends machst. Sag, dass du Japanisch lernst.", jp: "夜、日本語を{勉強します}。", reading: "よる、にほんごを{べんきょうします}。", de: "Abends lerne ich Japanisch." },
-  { id: "sit008", verb: "読む", key: "masu", situation: "Sag einer neuen Bekannten, dass du oft Bücher liest.", jp: "よく本を{読みます}。", reading: "よくほんを{よみます}。", de: "Ich lese oft Bücher." },
+  { id: "sit007", verb: "勉強する", key: "masu", situation: "Dein Lehrer fragt, was du morgen machst. Sag, dass du Japanisch lernst.", jp: "明日、日本語を{勉強します}。", reading: "あした、にほんごを{べんきょうします}。", de: "Morgen lerne ich Japanisch." },
+  { id: "sit008", verb: "読む", key: "masu", situation: "Eine neue Bekannte fragt nach deinen Plänen für morgen. Sag, dass du ein Buch liest.", jp: "明日、本を{読みます}。", reading: "あした、ほんを{よみます}。", de: "Morgen lese ich ein Buch." },
   { id: "sit009", verb: "寝る", key: "masu", situation: "Deine Ärztin fragt nach deinem Schlaf. Sag, dass du um elf ins Bett gehst.", jp: "十一時に{寝ます}。", reading: "じゅういちじに{ねます}。", de: "Ich gehe um elf Uhr schlafen." },
-  { id: "sit010", verb: "働く", key: "masu", situation: "Jemand fragt im Vorstellungsgespräch nach deinen Zeiten. Sag, dass du auch samstags arbeitest.", jp: "土曜日も{働きます}。", reading: "どようびも{はたらきます}。", de: "Ich arbeite auch samstags." },
+  { id: "sit010", verb: "働く", key: "masu", situation: "Dein Chef plant die nächste Woche. Sag, dass du auch am Samstag arbeitest.", jp: "来週は土曜日も{働きます}。", reading: "らいしゅうはどようびも{はたらきます}。", de: "Nächste Woche arbeite ich auch am Samstag." },
   // ===== ない-Form =====
   { id: "sit011", verb: "飲む", key: "nai", situation: "Dein bester Freund bestellt Bier. Sag ihm, dass du keinen Alkohol trinkst.", jp: "お酒は{飲まない}。", reading: "おさけは{のまない}。", de: "Ich trinke keinen Alkohol." },
   { id: "sit012", verb: "食べる", key: "nai", situation: "Deine Schwester bietet dir Fleisch an. Sag ihr, dass du keins isst.", jp: "肉は{食べない}。", reading: "にくは{たべない}。", de: "Fleisch esse ich nicht." },
@@ -30,9 +30,9 @@ const SITUATIONS = [
   { id: "sit023", verb: "分かる", key: "masen", situation: "Ein Fremder spricht dich auf Chinesisch an. Sag, dass du es nicht verstehst.", jp: "中国語は{分かりません}。", reading: "ちゅうごくごは{わかりません}。", de: "Ich verstehe kein Chinesisch." },
   { id: "sit024", verb: "行く", key: "masen", situation: "Dein Chef fragt, ob du morgen in die Firma gehst. Verneine.", jp: "明日は会社へ{行きません}。", reading: "あしたはかいしゃへ{いきません}。", de: "Morgen gehe ich nicht in die Firma." },
   { id: "sit025", verb: "来る", key: "masen", situation: "Sag deinem Lehrer, dass Maria heute nicht kommt.", jp: "マリアさんは今日{来ません}。", reading: "マリアさんはきょう{きません}。", de: "Maria kommt heute nicht." },
-  { id: "sit026", verb: "ある", key: "masen", situation: "Im Laden fragt dich jemand nach Kleingeld. Sag, dass du keins hast.", jp: "小さいお金が{ありません}。", reading: "ちいさいおかねが{ありません}。", de: "Ich habe kein Kleingeld." },
-  { id: "sit027", verb: "仕事する", key: "masen", situation: "Eine Kundin fragt nach Sonntag. Sag, dass du sonntags nicht arbeitest.", jp: "日曜日は{仕事しません}。", reading: "にちようびは{しごとしません}。", de: "Sonntags arbeite ich nicht." },
-  { id: "sit028", verb: "見る", key: "masen", situation: "Eine Kollegin fragt nach einem Film. Sag, dass du keine Filme schaust.", jp: "映画はあまり{見ません}。", reading: "えいがはあまり{みません}。", de: "Ich schaue kaum Filme." },
+  { id: "sit026", verb: "ある", key: "masen", situation: "Im Laden fragt dich jemand nach Kleingeld. Sag, dass du keins hast.", jp: "こまかいお金が{ありません}。", reading: "こまかいおかねが{ありません}。", de: "Ich habe kein Kleingeld." },
+  { id: "sit027", verb: "仕事する", key: "masen", situation: "Eine Kundin fragt nach morgen. Sag, dass du morgen nicht arbeitest.", jp: "明日は{仕事しません}。", reading: "あしたは{しごとしません}。", de: "Morgen arbeite ich nicht." },
+  { id: "sit028", verb: "見る", key: "masen", situation: "Eine Kollegin fragt nach einem Film. Sag, dass du keine Filme schaust.", jp: "映画は{見ません}。", reading: "えいがは{みません}。", de: "Filme schaue ich nicht." },
   { id: "sit029", verb: "使う", key: "masen", situation: "Die Kellnerin fragt, ob du Zucker nimmst. Verneine.", jp: "砂糖は{使いません}。", reading: "さとうは{つかいません}。", de: "Zucker nehme ich nicht." },
   { id: "sit030", verb: "借りる", key: "masen", situation: "Der Bibliothekar fragt, ob du das Buch ausleihst. Verneine.", jp: "この本は{借りません}。", reading: "このほんは{かりません}。", de: "Dieses Buch leihe ich nicht aus." },
   // ===== た-Form =====

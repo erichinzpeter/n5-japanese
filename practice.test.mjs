@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import practice from './practice.js';
 import drill from './drill.js';
+import srs from './srs.js';
 
 const load = (file, name) =>
   new Function(readFileSync(new URL(file, import.meta.url), 'utf8') + `; return ${name};`)();
@@ -64,4 +65,36 @@ test('Verbformen: jedes Feld ist erklärt, Themen existieren', () => {
     assert.ok(f.label && f.says && f.example && f.register && (f.cue || f.key === 'dict'), f.key);
     if (f.concept) assert.ok(CONCEPTS.some(c => c.id === f.concept), f.concept);
   }
+});
+
+test('pickPracticeFields: ein Platz bleibt für eine neue Form', () => {
+  const due = { box: 2, due: TODAY };
+  assert.deepEqual(keys({ a: due, b: due, c: due }), ['a', 'b', 'd']);
+  assert.deepEqual(keys({ a: due, b: due, c: due, d: due }), ['a', 'b', 'c']);
+});
+
+test('pickPracticeFields: wer alles richtig hat, sieht mit der Zeit alle Formen', () => {
+  const fields = drill.drillForms(VERBS.find(v => v.word === '飲む')).fields;
+  const state = { v: 1, cards: {} };
+  let today = TODAY;
+  for (let day = 0; day < 120; day++, today = srs.addDays(today, 1)) {
+    const entries = Object.values(state.cards);
+    if (entries.length && !entries.some(e => e.due <= today)) continue;
+    practice.pickPracticeFields(fields, f => state.cards[f.key], () => true, today)
+      .forEach(f => srs.rate(state, f.key, true, today));
+  }
+  assert.equal(Object.keys(state.cards).length, fields.length);
+});
+
+test('practiceFields: Wunsch, Vorschlag und Pflicht nur bei willentlichen Verben oder eigener Situation', () => {
+  const UNWILLED = load('./data/verbforms.js', 'UNWILLED_VERBS');
+  for (const word of UNWILLED) assert.ok(VERBS.some(v => v.word === word), `${word} fehlt im Wortschatz`);
+  const willed = (word, situations = SITUATIONS) => {
+    const verb = VERBS.find(v => v.word === word);
+    return practice.practiceFields(verb, drill.drillForms(verb).fields, situations, UNWILLED)
+      .map(f => f.key).filter(key => practice.WILLED_KEYS.includes(key));
+  };
+  for (const word of ['死ぬ', '降る', '混む', '増える', '届く']) assert.deepEqual(willed(word), [], word);
+  assert.deepEqual(willed('飲む'), practice.WILLED_KEYS);
+  assert.deepEqual(willed('降る', [{ verb: '降る', key: 'tai' }]), ['tai']);
 });
